@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The keyboard module's names as people see them (they override HeliBoard's own) -->
+<resources>
+    <string name="english_ime_name" translatable="false">Wingman</string>
+    <string name="spell_checker_service_name" translatable="false">Wingman spell checker</string>
+    <string name="ime_settings" translatable="false">Wingman keyboard settings</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Wink mark as a pink tile for use inside the app (the Home header): the icon's middle two thirds, as in the
+     brand lockup. The view that shows it rounds the corners. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp" android:height="72dp"
+    android:viewportWidth="72" android:viewportHeight="72">
+    <path android:fillColor="#DB0A70" android:pathData="M0,0h72v72h-72z"/>
+    <group android:translateX="-18" android:translateY="-18">
+        <path android:fillColor="#FFFFFF" android:pathData="M42,25H66A15,15 0 0 1 81,40V52A15,15 0 0 1 66,67H42A15,15 0 0 1 27,52V40A15,15 0 0 1 42,25Z"/>
+        <path android:fillColor="#DB0A70" android:pathData="M43.50,33.00C44.92,38.98 47.02,41.08 53.00,42.50C47.02,43.92 44.92,46.02 43.50,52.00C42.08,46.02 39.98,43.92 34.00,42.50C39.98,41.08 42.08,38.98 43.50,33.00Z"/>
+        <path android:strokeColor="#26092F" android:strokeWidth="3.8" android:strokeLineCap="round" android:pathData="M57.5,44Q63.5,37.5 69.5,44"/>
+        <path android:strokeColor="#26092F" android:strokeWidth="3.6" android:strokeLineCap="round" android:pathData="M46.5,55.5Q55,61.5 63.5,53.5"/>
+        <path android:fillColor="#FFB400" android:strokeColor="#FFB400" android:strokeWidth="3" android:strokeLineJoin="round" android:pathData="M54,74.5L39.5,66.5V82.5ZM54,74.5L68.5,66.5V82.5Z"/>
+        <path android:fillColor="#26092F" android:pathData="M49.8,74.5a4.2,4.2 0 1,0 8.4,0a4.2,4.2 0 1,0 -8.4,0Z"/>
+    </group>
+</vector>

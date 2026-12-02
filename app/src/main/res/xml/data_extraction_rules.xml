@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: what Wingman learned (wingman_memory) and the chats auto-reply saved (wingman_history) never leave this
+     phone, neither in a Google backup nor in a transfer to a new phone. (allowBackup="false" covers older Android.) -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="wingman_memory.xml" />
+        <exclude domain="sharedpref" path="wingman_history.xml" />
+        <exclude domain="sharedpref" path="wingman.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="wingman_memory.xml" />
+        <exclude domain="sharedpref" path="wingman_history.xml" />
+        <exclude domain="sharedpref" path="wingman.xml" />
+    </device-transfer>
+</data-extraction-rules>

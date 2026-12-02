@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The apps Wingman's accessibility service works in before it has started (it then sets the same list itself,
+         KnownApps.BUBBLE_APPS, or none when "Show in every app" is on). Payment apps refuse to run beside a service that
+         reads every app. Keep in step with KnownApps in core/Prefs.kt. -->
+    <string name="a11y_apps" translatable="false">app.wingman.replies,ch.protonmail.android,co.hinge.app,com.Slack,com.aisle.app,com.bumble.app,com.coffeemeetsbagel,com.facebook.orca,com.ftw_and_co.happn,com.google.android.apps.dynamite,com.google.android.apps.inbox,com.google.android.apps.messaging,com.google.android.gm,com.instagram.android,com.linkedin.android,com.microsoft.office.outlook,com.microsoft.teams,com.okcupid.okcupid,com.quackquack,com.samsung.android.email.provider,com.tinder,com.trulymadly.android.app,com.whatsapp,com.whatsapp.w4b,com.wingman.app,com.yahoo.mobile.client.android.mail,org.telegram.messenger</string>
+</resources>

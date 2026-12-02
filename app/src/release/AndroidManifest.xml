@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Play bundle (release): no accessibility service. The bubble has made way for the Wingman keyboard, so Play gets no
+     BIND_ACCESSIBILITY_SERVICE and needs no accessibility declaration. The website APK (debug) keeps the service only so
+     older bubble users' switch can turn itself off (ReplyAccessibilityService.retire). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service android:name="com.wingman.app.a11y.ReplyAccessibilityService" tools:node="remove" />
+    </application>
+</manifest>

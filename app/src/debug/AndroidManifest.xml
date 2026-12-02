@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in the sideloaded APK (the debug build). The Play Store bundle (release) has none of this. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Sideloaded build only: exempt Wingman from battery limits in one tap. Play restricts this permission, so the
+         Play bundle opens the battery-optimisation list instead (Perms.batteryIntent). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Sideloaded build only: Wingman downloads its own update and hands it to Android's installer (core/Updater).
+         The Play copy is updated by Google Play and never has this permission or this file provider. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application android:networkSecurityConfig="${netConfig}">
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+    </application>
+</manifest>

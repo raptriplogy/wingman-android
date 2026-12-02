@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wingman's brand colours. The dark set is in values-night. Design.kt reads these. -->
+<resources>
+    <color name="rani">#DB0A70</color>
+    <color name="marigold">#FFB400</color>
+    <color name="paper">#FFF4F7</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_high">#FFFFFF</color>
+    <color name="tint">#FFE3EC</color>
+    <color name="ink">#26092F</color>
+    <color name="ink_dim">#6F5876</color>
+    <color name="outline">#F1D9E4</color>
+    <color name="outline_strong">#C9AFC0</color>
+    <color name="pink_text">#C8085F</color>
+    <color name="primary">#DB0A70</color>
+    <color name="warn_bg">#FFF0C7</color>
+    <color name="good_text">#0F7A55</color>
+    <color name="danger_text">#C4262C</color>
+    <color name="splash_bg">#DB0A70</color>
+
+</resources>

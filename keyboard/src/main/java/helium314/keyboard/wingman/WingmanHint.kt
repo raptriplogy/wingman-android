@@ -1,0 +1,58 @@
+package helium314.keyboard.wingman
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import helium314.keyboard.latin.R
+import helium314.keyboard.latin.common.ColorType
+import helium314.keyboard.latin.common.Colors
+
+/**
+ * The words that say what the Wingman key does. A logo alone is easy to miss, and the strip is empty anyway while
+ * nothing is typed, so there the key grows into the Wink + "Write with AI", at the right edge where the key sits. Once words are typed the suggestions take the strip back and the
+ * key is just the logo again.
+ *
+ * The logo is the app icon in its pink circle, so the pill is outlined in the same rani pink with a faint wash of it
+ * behind; the words keep the toolbar's text colour, so they read in light, dark and Material You themes.
+ */
+object WingmanHint {
+    private const val RANI = 0xFFDB0A70.toInt()
+
+    fun make(c: Context, colors: Colors, onTap: () -> Unit): View {
+        val d = c.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val ink = colors.get(ColorType.TOOL_BAR_KEY)
+        fun alpha(a: Int) = (ink and 0x00FFFFFF) or (a shl 24)
+        val shape = GradientDrawable().apply {
+            cornerRadius = dp(17).toFloat(); setColor(0x14DB0A70); setStroke(dp(1), RANI)
+        }
+        val pill = LinearLayout(c).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), 0, dp(16), 0)
+            background = RippleDrawable(ColorStateList.valueOf(alpha(0x33)), shape, null)
+            isClickable = true; isFocusable = true
+            contentDescription = "Write with AI (Wingman)"
+            setOnClickListener { onTap() }
+            addView(ImageView(c).apply {
+                setImageResource(R.drawable.ic_wingman)
+            }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { rightMargin = dp(8) })
+            addView(TextView(c).apply {
+                text = "Write with AI"; textSize = 14f; setTextColor(ink); maxLines = 1
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            })
+        }
+        return LinearLayout(c).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            addView(pill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { rightMargin = dp(6) })
+        }
+    }
+}

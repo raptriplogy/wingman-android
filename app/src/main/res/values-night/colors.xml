@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#190620</color>
+    <color name="surface">#2E1038</color>
+    <color name="surface_high">#3A1746</color>
+    <color name="tint">#4A1746</color>
+    <color name="ink">#FFEEF5</color>
+    <color name="ink_dim">#CFAFC9</color>
+    <color name="outline">#45224F</color>
+    <color name="outline_strong">#7A5683</color>
+    <color name="pink_text">#FF7AB8</color>
+    <color name="warn_bg">#40300F</color>
+    <color name="good_text">#5BD6A6</color>
+    <color name="danger_text">#FF8A8E</color>
+    <color name="splash_bg">#26092F</color>
+
+</resources>

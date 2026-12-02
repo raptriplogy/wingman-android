@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Assistant mode (assist/AssistMode.kt): Wingman as the phone's digital assistant, reading the screen without accessibility. -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.wingman.app.assist.WingmanAssistSessionService"
+    android:recognitionService="com.wingman.app.assist.WingmanRecognitionService"
+    android:settingsActivity="com.wingman.app.ui.HomeActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false"
+    android:supportsLocalInteraction="false" />

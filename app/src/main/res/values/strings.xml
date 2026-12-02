@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wingman</string>
+    <string name="a11y_label">Wingman reply bubble</string>
+    <string name="a11y_description">Shows the Wingman bubble in chat apps. When you tap it, Wingman reads the conversation on screen, sends it to Wingman\'s AI on the Voxtale server (api.voxtale.live) to write reply suggestions, and types the reply you pick into the message box. Nothing is read until you tap the bubble.</string>
+    <string name="away_label">Wingman away mode</string>
+</resources>

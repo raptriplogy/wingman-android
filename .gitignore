@@ -1,0 +1,17 @@
+.gradle/
+build/
+app/build/
+keyboard/build/
+keyboard/.cxx/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.kotlin/
+
+# Never in this repository: signing keys and service configuration
+*.keystore
+*.jks
+app/signing.properties
+app/google-services.json

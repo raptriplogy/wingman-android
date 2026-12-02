@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gesture_data_provider_authority" translatable="false">wingman.keyboard.provider</string>
+    <string name="gesture_data_directory" translatable="false">wingman.keyboard.provider</string>
+    <string name="gesture_data_json" translatable="false">wingman.keyboard.provider</string>
+    <string name="gesture_data_zip" translatable="false">wingman.keyboard.provider</string>
+    <string name="gesture_data_mail" translatable="false">wingman.keyboard.provider</string>
+</resources>

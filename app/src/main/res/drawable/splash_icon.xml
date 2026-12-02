@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wingman's splash: the Wink. The bubble pops in with one eye a spark and the other open; the smirk draws itself,
+     the bow tie pops on and wiggles, and then the bubble winks: the open eye shuts into the wink while the spark eye
+     twinkles. 0.8 s, then HomeActivity's exit animation takes over (ui/Splash.kt). The picture below is the finished
+     mark, so where nothing animates (Android 8 to 11, or with animations switched off) it simply shows the logo.
+     Each part is one 800 ms animator with keyframes: a delayed animator would show the finished picture until it began. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp" android:height="108dp"
+            android:viewportWidth="108" android:viewportHeight="108">
+            <group android:name="face" android:pivotX="54" android:pivotY="48">
+                <path android:fillColor="#FFFFFF" android:pathData="M42,25H66A15,15 0 0 1 81,40V52A15,15 0 0 1 66,67H42A15,15 0 0 1 27,52V40A15,15 0 0 1 42,25Z"/>
+                <group android:name="spark" android:pivotX="43.5" android:pivotY="42.5">
+                    <path android:fillColor="#DB0A70" android:pathData="M43.50,33.00C44.92,38.98 47.02,41.08 53.00,42.50C47.02,43.92 44.92,46.02 43.50,52.00C42.08,46.02 39.98,43.92 34.00,42.50C39.98,41.08 42.08,38.98 43.50,33.00Z"/>
+                </group>
+                <group android:name="lid" android:pivotX="63.5" android:pivotY="42.6">
+                    <path android:name="eye" android:fillColor="#26092F" android:fillAlpha="0" android:pathData="M60.1,42.6a3.4,3.4 0 1,0 6.8,0a3.4,3.4 0 1,0 -6.8,0Z"/>
+                </group>
+                <path android:name="wink" android:strokeColor="#26092F" android:strokeWidth="3.8" android:strokeLineCap="round" android:pathData="M57.5,44Q63.5,37.5 69.5,44"/>
+                <path android:name="smirk" android:strokeColor="#26092F" android:strokeWidth="3.6" android:strokeLineCap="round" android:pathData="M46.5,55.5Q55,61.5 63.5,53.5"/>
+            </group>
+            <group android:name="bow" android:pivotX="54" android:pivotY="74.5">
+                <path android:fillColor="#FFB400" android:strokeColor="#FFB400" android:strokeWidth="3" android:strokeLineJoin="round" android:pathData="M54,74.5L39.5,66.5V82.5ZM54,74.5L68.5,66.5V82.5Z"/>
+                <path android:fillColor="#26092F" android:pathData="M49.8,74.5a4.2,4.2 0 1,0 8.4,0a4.2,4.2 0 1,0 -8.4,0Z"/>
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <!-- The bubble pops in. -->
+    <target android:name="face">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="800" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="scaleX">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.22" android:value="1.12" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.34" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="1" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                </propertyValuesHolder>
+                <propertyValuesHolder android:propertyName="scaleY">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.22" android:value="1.12" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.34" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="1" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <!-- The smirk draws itself. -->
+    <target android:name="smirk">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="800" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="trimPathEnd">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.3" android:value="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.5" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="1" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <!-- The bow tie pops on, then wiggles. -->
+    <target android:name="bow">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="800" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="scaleX">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.28" android:value="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.44" android:value="1.22" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.54" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="1" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                </propertyValuesHolder>
+                <propertyValuesHolder android:propertyName="scaleY">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.28" android:value="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.44" android:value="1.22" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.54" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="1" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                </propertyValuesHolder>
+                <propertyValuesHolder android:propertyName="rotation">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.5" android:value="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.6" android:value="-15" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.72" android:value="12" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.82" android:value="-6" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.92" android:value="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="1" android:value="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <!-- The wink: the open eye shuts... -->
+    <target android:name="lid">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="800" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="scaleY">
+                    <keyframe android:fraction="0" android:value="1" />
+                    <keyframe android:fraction="0.54" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.64" android:value="0.1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="1" android:value="0.1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="eye">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="800" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="fillAlpha">
+                    <keyframe android:fraction="0" android:value="1" />
+                    <keyframe android:fraction="0.62" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.66" android:value="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="1" android:value="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <!-- ...into the wink... -->
+    <target android:name="wink">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="800" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="strokeAlpha">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.62" android:value="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.66" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="1" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <!-- ...and the spark eye twinkles. -->
+    <target android:name="spark">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="800" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="scaleX">
+                    <keyframe android:fraction="0" android:value="1" />
+                    <keyframe android:fraction="0.62" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.78" android:value="1.45" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.94" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="1" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                </propertyValuesHolder>
+                <propertyValuesHolder android:propertyName="scaleY">
+                    <keyframe android:fraction="0" android:value="1" />
+                    <keyframe android:fraction="0.62" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.78" android:value="1.45" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.94" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="1" android:value="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                </propertyValuesHolder>
+                <propertyValuesHolder android:propertyName="rotation">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.62" android:value="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="0.94" android:value="90" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    <keyframe android:fraction="1" android:value="90" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+</animated-vector>
