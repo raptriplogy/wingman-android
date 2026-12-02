@@ -138,6 +138,8 @@ class SettingsPage(private val a: HomeActivity) {
         g.row("Check for updates", "You have Wingman ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", chevron = false) { Updater.check(a, force = true) }
         g.row("Send feedback", "Tell us what to fix or add", chevron = false) { sendFeedback() }
         g.row("Privacy policy") { a.openUrl(Voxtale.PRIVACY_URL) }
+        // GPL-3.0 (the keyboard is HeliBoard): where to get the source of this app
+        g.row("Source code", "Open source under GPL-3.0") { a.openUrl("https://github.com/raptriplogy/wingman-android") }
 
         g = c.group(28)
         signOut = g.row("Sign out", chevron = false) { a.lifecycleScope.launch { Voxtale.signOut(); a.refresh() } }
