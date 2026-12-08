@@ -13,7 +13,6 @@ import androidx.lifecycle.lifecycleScope
 import com.razorpay.Checkout
 import com.razorpay.PaymentData
 import com.razorpay.PaymentResultWithDataListener
-import com.wingman.app.core.Analytics
 import com.wingman.app.core.Billing
 import com.wingman.app.core.Prefs
 import com.wingman.app.core.Voxtale
@@ -120,7 +119,6 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
                 plans.forEach { p -> Billing.price(p.id)?.let { p.shown = it; priceViews[p.id]?.text = it } }
             }
         }
-        Analytics.event("paywall_view", "source" to (intent.getStringExtra(EXTRA_SOURCE) ?: "other"))
     }
 
     /** "daily" for [plan] in /wingman/plans: {"plans": {"pro": {"daily": 75, …}}} (or a list of {"id": "pro", …}). */
@@ -238,7 +236,6 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
     private fun go(plan: String) {
         pendingPlan = plan
         if (!fromPlay) { razorpay(plan, null); return }
-        Analytics.event("begin_checkout", "plan" to plan, "method" to "play")
         lifecycleScope.launch {
             if (!Billing.buy(this@PlansActivity, plan)) {
                 status.text = "Google Play isn't available right now, so here's Razorpay (UPI, cards)."
@@ -250,7 +247,6 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
     /** Opens Razorpay's checkout ("Wingman") for [plan]; [playToken] when the buyer picked Razorpay on Play's choice screen. */
     private fun razorpay(plan: String, playToken: String?) {
         pendingPlan = plan
-        Analytics.event("begin_checkout", "plan" to plan, "method" to "razorpay")
         status.text = "Opening payment…"
         lifecycleScope.launch {
             try {
@@ -293,11 +289,6 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
                     status.text = "Paid. Your replies arrive in a minute or two."
                 } else {
                     toast("${pendingPlan?.let { Billing.replies(it) } ?: ""} replies added")
-                    val bought = pendingPlan ?: Prefs.planName
-                    Analytics.event(
-                        "purchase", "item_id" to "wingman_$bought", "payment" to "razorpay",
-                        "value" to (Billing.RUPEES[bought] ?: 0).toDouble(), "currency" to "INR"
-                    )
                     finish()
                 }
             } catch (e: Exception) {

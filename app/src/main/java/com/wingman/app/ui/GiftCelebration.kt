@@ -22,7 +22,6 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import com.wingman.app.R
-import com.wingman.app.core.Analytics
 import com.wingman.app.core.Prefs
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -50,7 +49,6 @@ object GiftCelebration {
         val until = SimpleDateFormat("d MMMM", Locale.getDefault()).format(Date(Prefs.planProUntil))
         val days = ((Prefs.planProUntil - System.currentTimeMillis() + 43_200_000L) / 86_400_000L).coerceAtLeast(1)   // nearest whole day
         val name = when (Prefs.planName) { "pro" -> "Pro"; "plus" -> "Plus"; else -> "Max" }
-        Analytics.event("gift_shown", "reason" to (Prefs.giftReason.ifBlank { "launch" }))
 
         val dialog = Dialog(a, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)

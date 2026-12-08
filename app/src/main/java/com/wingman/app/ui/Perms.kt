@@ -152,11 +152,9 @@ object Perms {
         if (SetupGuideActivity.supported(activity)) {
             try {
                 activity.startActivity(android.content.Intent(activity, SetupGuideActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                com.wingman.app.core.Analytics.event("bubble_guide", "how" to "pip", "brand" to brand.name)
                 return
             } catch (_: Exception) {}
         }
-        com.wingman.app.core.Analytics.event("bubble_guide", "how" to "toast", "brand" to brand.name)
         postPathNotice(activity)
         try { activity.startActivity(accessibilityIntent(activity)) } catch (_: Exception) {
             try { activity.startActivity(android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {

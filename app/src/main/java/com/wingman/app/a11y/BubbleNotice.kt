@@ -7,7 +7,6 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.wingman.app.WingmanApp
-import com.wingman.app.core.Analytics
 import com.wingman.app.core.KnownApps
 import com.wingman.app.core.Prefs
 
@@ -24,7 +23,6 @@ object BubbleNotice {
 
     /** The bubble was just hidden from the bubble itself ([how]: drag, menu_hour, menu_app, menu_off). */
     fun hidden(ctx: Context, how: String) {
-        Analytics.event("bubble_hidden", "how" to how)
         Prefs.raw().edit().putBoolean(HIDDEN, true).putBoolean(EVER_HIDDEN, true).apply()
         post(ctx)
     }
@@ -79,7 +77,6 @@ object BubbleNotice {
         if (Prefs.bubbleHiddenAnyhow() || !Prefs.raw().getBoolean(HIDDEN, false)) return
         Prefs.raw().edit().putBoolean(HIDDEN, false).apply()
         NotificationManagerCompat.from(ctx).cancel(ID)
-        Analytics.event("bubble_shown")
     }
 
     /** "Show bubble" (the notification, the home screen): no snooze, no hidden apps, switched on. */

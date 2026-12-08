@@ -159,7 +159,6 @@ object Billing : PurchasesUpdatedListener {
             Voxtale.refreshPlan()
             val plan = PRODUCTS.entries.first { it.value == productId }.key
             if (announce) {
-                Analytics.event("purchase", "item_id" to productId, "payment" to "play", "value" to rupees(plan), "currency" to "INR")
                 onResult?.invoke(true, "${replies(plan)} replies added")
             }
         } catch (e: Exception) {

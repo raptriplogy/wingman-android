@@ -122,7 +122,6 @@ class SignInActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 Voxtale.verify(email, code)
-                com.wingman.app.core.Analytics.event("login", "method" to "email")
                 Voxtale.refreshPlan()
                 android.widget.Toast.makeText(this@SignInActivity, "You're signed in", android.widget.Toast.LENGTH_SHORT).show()
                 finish()
@@ -165,7 +164,6 @@ class SignInActivity : AppCompatActivity() {
                 val token = com.wingman.app.core.GoogleSignIn.idToken(this@SignInActivity)
                 googleStatus.say("Signing in…")
                 Voxtale.signInWithGoogle(token, Prefs.ageConfirmedAt > 0)
-                com.wingman.app.core.Analytics.event("login", "method" to "google")
                 android.widget.Toast.makeText(this@SignInActivity, "You're signed in", android.widget.Toast.LENGTH_SHORT).show()
                 finish()
             } catch (e: com.wingman.app.core.GoogleSignIn.Cancelled) {

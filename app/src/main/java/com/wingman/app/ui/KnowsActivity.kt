@@ -5,7 +5,6 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.wingman.app.core.Analytics
 import com.wingman.app.core.ChatHistory
 import com.wingman.app.core.Memory
 import com.wingman.app.core.Prefs
@@ -34,7 +33,6 @@ class KnowsActivity : AppCompatActivity() {
         var g = col.group()
         g.switchRow("Learn from my use", "Your sent messages and which replies you pick", Prefs.learnOn) { on ->
             Prefs.learnOn = on
-            Analytics.event("learning_toggled", "on" to on)
             refresh()
         }
 
@@ -56,7 +54,7 @@ class KnowsActivity : AppCompatActivity() {
         g.row("Erase everything Wingman learned", chevron = false, color = Design.dangerText(this)) {
             confirm("Erase everything?", "Your saved messages, what you pick and the saved chats are deleted from this phone. " +
                 "Your \"Sound like me\" profile stays (change it there).", "Erase") {
-                Memory.eraseAll(); Analytics.event("learning_erased"); toast("Erased"); refresh()
+                Memory.eraseAll(); toast("Erased"); refresh()
             }
         }
         refresh()

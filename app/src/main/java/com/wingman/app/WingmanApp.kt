@@ -12,9 +12,12 @@ class WingmanApp : Application() {
         super.onCreate()
         helium314.keyboard.latin.App.init(this)     // the Wingman Keyboard (HeliBoard) starts with the app
         Prefs.init(this)
-        com.wingman.app.core.Analytics.init(this)
+        // Play Store copy or sideloaded APK: crash reports carry it (Wingman has no analytics since 8 Dec 2026; active users
+        // are counted on the server from reply requests)
+        com.wingman.app.core.Voxtale.channel = com.wingman.app.core.Voxtale.channelOf(packageName)
+        try { com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().setCustomKey("channel", com.wingman.app.core.Voxtale.channel) } catch (_: Exception) {}
         Design.init(this)
-        Looks.init(this)            // after Prefs and Analytics: settles the look of a phone that has none yet
+        Looks.init(this)            // after Prefs: settles the look of a phone that has none yet
         registerActivityLifecycleCallbacks(LookKeeper())
         // Wingman got its own accounts and server (18 Nov 2026): a session or guest pass from Voxtale's server means nothing
         // there, so forget them once; the phone starts as a new guest and signs in again.

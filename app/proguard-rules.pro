@@ -28,7 +28,7 @@
 -if class androidx.credentials.CredentialManager
 -keep class androidx.credentials.playservices.** { *; }
 
-# Firebase (Analytics, Crashlytics) and ML Kit (the on-phone text reading of screenshots, assist/ScreenOcr) create their
+# Firebase (Crashlytics) and ML Kit (the on-phone text reading of screenshots, assist/ScreenOcr) create their
 # parts by name through Firebase's component registrars; R8 removed those constructors ("NoSuchMethodException
 # ...Registrar.<init>"), so Crashlytics and ML Kit's text recognizer never started in the sideloaded APK.
 -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }

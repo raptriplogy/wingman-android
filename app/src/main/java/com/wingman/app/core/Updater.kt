@@ -633,7 +633,6 @@ object Updater {
         if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
                 activity, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             androidx.core.app.ActivityCompat.requestPermissions(activity, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 41)
-        com.wingman.app.core.Analytics.event("update_background")
         val ctx = activity.applicationContext
         following?.cancel()
         following = downloads.launch {

@@ -18,7 +18,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import com.wingman.app.core.AiException
-import com.wingman.app.core.Analytics
 import com.wingman.app.core.LimitHit
 import com.wingman.app.core.NeedSignIn
 import com.wingman.app.core.NeedUpdate
@@ -68,7 +67,6 @@ class ReplyAccessibilityService : AccessibilityService() {
         // The bubble has made way for the Wingman keyboard: an older Wingman's switch, still on, turns itself off (once)
         if (Prefs.raw().getBoolean(RETIRE, false)) {
             Prefs.raw().edit().putBoolean(RETIRE, false).apply()
-            Analytics.event("bubble_retired", "when" to "connect")
             disableSelf()
             return
         }
@@ -78,7 +76,6 @@ class ReplyAccessibilityService : AccessibilityService() {
         // Counted once each time the person switches the service on (not on every reconnect Android makes).
         if (!Prefs.raw().getBoolean("a11yCounted", false)) {
             Prefs.raw().edit().putBoolean("a11yCounted", true).apply()
-            Analytics.event("accessibility_enabled", "brand" to com.wingman.app.ui.Perms.brand.name, "came_back" to (Prefs.raw().getLong(com.wingman.app.ui.Perms.WAIT_AT, 0L) > 0).toString())
         }
         refreshBubble()
         Prefs.raw().edit().putBoolean(com.wingman.app.ui.Perms.EVER_ON, true).apply()
@@ -214,7 +211,6 @@ class ReplyAccessibilityService : AccessibilityService() {
         val target = if (sp.getString(com.wingman.app.ui.Perms.WAIT_FROM, "") == "onboarding" && !sp.getBoolean("onboardingDone", false))
             com.wingman.app.ui.OnboardingActivity::class.java else com.wingman.app.ui.HomeActivity::class.java
         val i = Intent(this, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        Analytics.event("bubble_came_back")
         // A moment later, so Android's "Allow" dialog has closed and the switch shows on before Wingman covers it
         val h = android.os.Handler(mainLooper)
         h.postDelayed({
@@ -230,7 +226,6 @@ class ReplyAccessibilityService : AccessibilityService() {
     /** "Get 50 more today" in the panel: the top-up card over the chat (ui/TopUpActivity). */
     fun openTopUp() {
         overlay.closePanel()
-        Analytics.event("topup_open")
         try {
             startActivity(Intent(this, com.wingman.app.ui.TopUpActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Exception) { openApp() }
@@ -285,7 +280,6 @@ class ReplyAccessibilityService : AccessibilityService() {
     }
 
     fun onBubbleTapped() {
-        Analytics.event("bubble_tap")
         val (w, h) = screenSize()
         val root = targetRoot(currentPkg)
         // A chat keeps its last 40 lines; an email, a review page or a post is read further (all of it that's on screen).
@@ -299,7 +293,6 @@ class ReplyAccessibilityService : AccessibilityService() {
             val lines = snapshot?.lines.orEmpty().filter { !it.label }      // real messages only, not buttons' names
             if (lines.any { it.fromMe == false } && lines.any { it.fromMe == true }) {
                 Memory.reconcile(chat, lines.filter { it.fromMe == true }.map { it.text })
-                    ?.let { Analytics.event("reply_outcome", "outcome" to it, "mem" to Memory.arm()) }
             }
         }
         overlay.openPanel(snapshot?.title, KnownApps.labelOf(this, pkg), KnownApps.kindOf(pkg))
@@ -308,7 +301,7 @@ class ReplyAccessibilityService : AccessibilityService() {
 
     fun onPanelClosed() {
         if (repliesShown && !replyUsed) {          // replies came, none was used
-            Memory.ignored(); Analytics.event("reply_outcome", "outcome" to "ignored", "mem" to Memory.arm())
+            Memory.ignored()
         }
         repliesShown = false; replyUsed = false
         frontApp()?.takeIf { !isTransient(it) }?.let { currentPkg = it }      // the app we're over may not have changed events
@@ -318,7 +311,7 @@ class ReplyAccessibilityService : AccessibilityService() {
     /** [via] says what asked for new replies after the first set (new, screen, tone, language, instruction), for the
      *  "regenerate" event; null for the first set after a tap on the bubble. */
     fun generate(tone: String, instruction: String, forceScreenshot: Boolean, via: String? = null) {
-        if (via != null) { Analytics.event("regenerate", "via" to via); Memory.regenerated() }
+        if (via != null) { Memory.regenerated() }
         job?.cancel()
         job = scope.launch {
             overlay.showLoading(if (forceScreenshot) "Reading screenshot…" else "Thinking…")
@@ -379,17 +372,12 @@ class ReplyAccessibilityService : AccessibilityService() {
                 overlay.showSuggestions(replies.replies, usedScreenshot = shot != null, mood = replies.mood)
                 repliesShown = true
             } catch (e: NeedUpdate) {
-                Analytics.event("generate_failed", "reason" to "update")
                 overlay.showUpdateNeeded()
             } catch (e: AiException) {
-                Analytics.event("generate_failed", "reason" to when (e) {
-                    is LimitHit -> "limit"; is NeedSignIn -> "signin"; is NetworkError -> "network"; else -> "server"
-                })
                 if (e is LimitHit && com.wingman.app.core.Voxtale.signedIn()) overlay.showLimit() else overlay.showError(e.message ?: "Something went wrong")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Analytics.event("generate_failed", "reason" to "other")
                 overlay.showError("Couldn't get replies: ${e.message ?: e.javaClass.simpleName}")
             }
         }
@@ -453,7 +441,6 @@ class ReplyAccessibilityService : AccessibilityService() {
     }
 
     fun copyToClipboard(text: String, index: Int? = null, label: String = "") {
-        if (index != null) Analytics.event("reply_used", "how" to "copy", "index" to index)
         replyUsed = true
         charge()
         memoryChat()?.let { Memory.picked(it, label, text, "copy") }
@@ -462,11 +449,9 @@ class ReplyAccessibilityService : AccessibilityService() {
     }
 
     fun insertReply(text: String, send: Boolean, index: Int? = null, label: String = "") {
-        if (index != null) Analytics.event("reply_used", "how" to if (send) "send" else "insert", "index" to index)
         replyUsed = true
         charge()
         memoryChat()?.let { Memory.picked(it, label, text, if (send) "send" else "insert") }
-        if (send && index != null) Analytics.event("reply_outcome", "outcome" to "sent", "mem" to Memory.arm())
         val pkg = snapshot?.packageName ?: currentPkg
         overlay.closePanel()
         scope.launch {
@@ -549,7 +534,6 @@ class ReplyAccessibilityService : AccessibilityService() {
             .put("box_found", box != null).put("type_like_human", Prefs.typeLikeHuman)
             .put("app_version", runCatching { packageManager.getPackageInfo(app, 0).versionName }.getOrNull().orEmpty())
             .put("buttons", buttons)
-        Analytics.event("send_failed", "app" to app, "found" to found, "taps" to taps)
         scope.launch { com.wingman.app.core.Voxtale.diagnostic("send failed in $app", details) }
     }
 
@@ -694,7 +678,6 @@ class ReplyAccessibilityService : AccessibilityService() {
             Prefs.raw().edit().putBoolean(com.wingman.app.ui.Perms.EVER_ON, false).apply()
             val running = instance
             if (running == null) { Prefs.raw().edit().putBoolean(RETIRE, true).apply(); return }
-            Analytics.event("bubble_retired", "when" to "now")
             running.disableSelf()
         }
     }

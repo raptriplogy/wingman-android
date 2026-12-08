@@ -108,7 +108,6 @@ class OnboardingActivity : AppCompatActivity() {
     private fun setGender(g: String) {
         Prefs.myGender = g
         Prefs.raw().edit().putBoolean("genderAsked", true).apply()
-        com.wingman.app.core.Analytics.event("gender_set", "g" to g)
         next()
     }
 
@@ -239,8 +238,6 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun finishOnboarding() {
         Prefs.raw().edit().putBoolean("onboardingDone", true).putBoolean(MOVED, true).putInt("obStep", 0).apply()
-        com.wingman.app.core.Analytics.event(if (upgrade) "keyboard_move_done" else "onboarding_done",
-            "keyboard" to Perms.keyboardDefault(this).toString(), "assistant" to Perms.assistantOn(this).toString())
         startActivity(Intent(this, HomeActivity::class.java))
         finish()
     }
@@ -251,7 +248,6 @@ class OnboardingActivity : AppCompatActivity() {
         Prefs.raw().edit().putInt("obStep", i).apply()
         renderDots()
         val s = steps[i]
-        com.wingman.app.core.Analytics.event("onboarding_step", "step" to s.id)
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import com.wingman.app.R
-import com.wingman.app.core.Analytics
 import com.wingman.app.core.Prefs
 
 /**
@@ -79,7 +78,6 @@ object Looks {
                 else sp.edit().putBoolean(KEY_ICON_PENDING, true).apply()
             }
         }
-        Analytics.userProperty("theme", current.id)
     }
 
     /**

@@ -78,8 +78,7 @@ object Voxtale {
     fun noteUpdateGate(o: JSONObject) {
         if (!o.has("update_required")) return
         val required = o.optBoolean("update_required", false)
-        if (Prefs.setUpdateRequired(required, o.optInt("min_version_code", 0)))
-            Analytics.event("update_required", "source" to "check")
+        Prefs.setUpdateRequired(required, o.optInt("min_version_code", 0))
     }
 
     /** Emails a 6-digit sign-in code. A new account needs [over18] = true. */
@@ -157,7 +156,6 @@ object Voxtale {
         Prefs.planGift = o.optBoolean("gift", false)
         Prefs.giftReason = if (o.isNull("gift_reason")) "" else o.optString("gift_reason")
         noteUpdateGate(o)
-        Analytics.plan(Prefs.planName)
         o.optString("email").takeIf { it.isNotBlank() && signedIn() }?.let { Prefs.voxtaleEmail = it }   // a Google sign-in learns it here
     }
 
@@ -281,7 +279,6 @@ object Voxtale {
             repeat(2) { attempt ->        // one retry on a network blip
                 try {
                     post(path, body).use { resp ->
-                        Analytics.event("generate_reply", "kind" to kind, "screenshot" to screenshot)
                         val o = JSONObject(resp.body?.string().orEmpty())
                         lastGenId = o.optString("id").ifBlank { null }
                         if (lastGenId == null && Prefs.planLeft > 0) Prefs.planLeft = Prefs.planLeft - 1    // a guest's reply is used now
@@ -342,7 +339,7 @@ object Voxtale {
         }
         val need = resp.header("X-Wingman-Need")
         if (resp.code == 426 || need == "update") {
-            if (Prefs.setUpdateRequired(true)) Analytics.event("update_required", "source" to "reply")
+            Prefs.setUpdateRequired(true)
             throw NeedUpdate(detail.ifBlank { "This version of Wingman is too old. Open Wingman and update it to keep getting replies." })
         }
         when (need) {
@@ -352,7 +349,6 @@ object Voxtale {
             "limit", "recharge" -> {
                 Prefs.planLeft = 0
                 if (need == "recharge") Prefs.balance = 0
-                Analytics.event("limit_hit", "plan" to Prefs.planName)
                 throw LimitHit(detail.ifBlank { "You've used today's replies." })
             }
         }

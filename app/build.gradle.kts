@@ -14,8 +14,8 @@ plugins {
 }
 
 // Firebase needs app/google-services.json, which is not part of the public source either (google-services.json.example
-// shows its shape). With the file: Analytics (Wingman's own Firebase project and GA4 property) and Crashlytics, which
-// uploads the R8 mapping of the shrunk sideloaded build. Without it the app builds and runs with both switched off.
+// shows its shape). With the file: Crashlytics (crash reports only; Wingman
+// has no analytics since 8 Dec 2026). Without it the app builds and runs with crash reports switched off.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
     apply(plugin = "com.google.firebase.crashlytics")
@@ -64,7 +64,11 @@ android {
                 if ((System.getenv("VOXTALE_API") ?: "").startsWith("http://")) "@xml/net_local_test" else "@xml/net_default"
         }
         release {
-            isMinifyEnabled = false
+            // The Play build: shrunk and obfuscated by R8 with the same rules as the debug build above (Play flags
+            // unoptimised DEX code). The R8 mapping goes inside the bundle, so Play and its crash reports decode it.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (hasSigning) signingConfig = signingConfigs.getByName("wingman")
         }
     }
@@ -108,9 +112,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // "Continue with Google": Android's account sheet (Credential Manager) and Google's ID token (core/GoogleSignIn)
-    // Analytics: Wingman's own GA4 property via Firebase (core/Analytics); no ad ID (removed in the manifest)
+    // Crash reports only (Firebase Crashlytics); no analytics
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
-    implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.firebase:firebase-crashlytics")
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")

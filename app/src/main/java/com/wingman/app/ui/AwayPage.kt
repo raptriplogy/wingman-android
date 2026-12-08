@@ -137,7 +137,6 @@ class AwayPage(private val a: HomeActivity) {
             return
         }
         Prefs.awayEnabled = on
-        com.wingman.app.core.Analytics.event("away_toggled", "on" to on)
         // Ask for message access only now, when the user actually wants auto-reply.
         if (on && !a.notifAccessOn()) {
             a.toast("Find Wingman in the list and switch it on")

@@ -13,7 +13,6 @@ import androidx.lifecycle.lifecycleScope
 import com.razorpay.Checkout
 import com.razorpay.PaymentData
 import com.razorpay.PaymentResultWithDataListener
-import com.wingman.app.core.Analytics
 import com.wingman.app.core.Billing
 import com.wingman.app.core.Prefs
 import com.wingman.app.core.Voxtale
@@ -70,7 +69,6 @@ class TopUpActivity : AppCompatActivity(), PaymentResultWithDataListener {
         Billing.onAlternative = { plan, token -> runOnUiThread { razorpay(plan, token) } }
         if (fromPlay) lifecycleScope.launch { if (Billing.load(this@TopUpActivity)) buy.text = label() }
         else Checkout.preload(applicationContext)
-        Analytics.event("paywall_view", "source" to "bubble_limit_topup")
     }
 
     /** "Get 50 more · ₹9": Play's own price when it has loaded, else the server's. */
@@ -82,7 +80,6 @@ class TopUpActivity : AppCompatActivity(), PaymentResultWithDataListener {
             startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); return
         }
         if (!fromPlay) { razorpay(PACK, null); return }
-        Analytics.event("begin_checkout", "plan" to PACK, "method" to "play")
         lifecycleScope.launch {
             if (!Billing.buy(this@TopUpActivity, PACK)) {
                 status.text = "Google Play isn't available right now, so here's Razorpay (UPI, cards)."
@@ -92,7 +89,6 @@ class TopUpActivity : AppCompatActivity(), PaymentResultWithDataListener {
     }
 
     private fun razorpay(plan: String, playToken: String?) {
-        Analytics.event("begin_checkout", "plan" to plan, "method" to "razorpay")
         status.text = "Opening payment…"
         lifecycleScope.launch {
             try {
@@ -126,8 +122,6 @@ class TopUpActivity : AppCompatActivity(), PaymentResultWithDataListener {
             try {
                 val r = Voxtale.billingVerify(paymentId.orEmpty(), data?.signature.orEmpty(), null, order)
                 if (r.optBoolean("pending")) { status.text = "Paid. Your replies arrive in a minute or two."; return@launch }
-                Analytics.event("purchase", "item_id" to "wingman_pack_$PACK", "payment" to "razorpay",
-                    "value" to (Billing.RUPEES[PACK] ?: 0).toDouble(), "currency" to "INR")
                 done()
             } catch (e: Exception) {
                 status.text = "Paid. Your replies arrive in a minute or two. (${e.message})"
