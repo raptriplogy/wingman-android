@@ -124,6 +124,8 @@ dependencies {
     implementation("com.razorpay:checkout:1.6.41")
     // Updates for the Play Store copy: Google Play's in-app update sheet (Wingman never installs APKs itself)
     implementation("com.google.android.play:app-update:2.1.0")
+    // Invite friends: the friend's code that came in the Play Store link (read once on the phone, sent only at sign-in)
+    implementation("com.android.installreferrer:installreferrer:2.2")
     // Free on-phone text reading for screenshots (Latin + Devanagari), via Google Play services
     // (models download once on the phone instead of adding ~10 MB to the app)
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")

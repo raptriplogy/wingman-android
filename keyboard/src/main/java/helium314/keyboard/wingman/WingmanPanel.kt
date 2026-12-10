@@ -373,7 +373,7 @@ object WingmanPanel {
         }
 
         /** One card with a message (nothing to reply to, can't read the chat, no internet) and maybe an action. */
-        fun message(text: String, action: String? = null, onAction: (() -> Unit)? = null) {
+        fun message(text: String, action: String? = null, onAction: (() -> Unit)? = null, action2: String? = null, onAction2: (() -> Unit)? = null) {
             val box = LinearLayout(c).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 background = k.shape(CARD_LOW, 16f, 1, HAIR)
@@ -384,12 +384,26 @@ object WingmanPanel {
                     background = k.touchable(GOLD, 18f); setPadding(k.dp(18), 0, k.dp(18), 0)
                     setOnClickListener { onAction() }
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, k.dp(36)).apply { topMargin = k.dp(12) })
+                if (action2 != null && onAction2 != null) addView(TextView(c).apply {
+                    this.text = action2; textSize = 14f; typeface = k.semibold; setTextColor(GOLD); gravity = Gravity.CENTER
+                    setPadding(k.dp(18), 0, k.dp(18), 0)
+                    setOnClickListener { onAction2() }
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, k.dp(36)).apply { topMargin = k.dp(4) })
             }
             deal(listOf(box), animate = true)
         }
 
         fun show(b: Bundle, fresh: Boolean) {
-            b.getString("error")?.let { setMood(null); message(it, "Try again") { load(true) }; return }
+            b.getString("error")?.let { err ->
+                setMood(null)
+                if (b.getString("need") == "limit") {
+                    // out of replies: Recharge, and (when the server has it) inviting friends for free ones
+                    fun open(screen: String) { WingmanBridge.ask(c, WingmanBridge.OPEN, Bundle().apply { putString("screen", screen) }) {} }
+                    if (b.getBoolean("rewards")) message(err, "Recharge", { open("plans") }, "Earn 25 free: invite friends", { open("rewards") })
+                    else message(err, "Recharge") { open("plans") }
+                } else message(err, "Try again") { load(true) }
+                return
+            }
             val replies = b.getStringArray("replies")?.toList().orEmpty()
             if (replies.isEmpty()) { setMood(null); message("Nothing to reply to yet. Type what you want to say, then tap ✦."); return }
             wroteFromNote = tone == POLISH && b.getString("polishMode") == "write"

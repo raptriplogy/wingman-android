@@ -21,6 +21,8 @@ object WingmanBridge {
     const val REPLIES = 2
     const val USED = 3
     const val SETUP = 4
+    /** Opens a Wingman screen: {screen: "plans" or "rewards"} (Wingman builds from Dec 2026; older ones ignore it). */
+    const val OPEN = 5
     private const val ACTION = "com.wingman.app.REPLIES"
     private val PACKAGES = listOf("com.wingman.app", "app.wingman.replies")
 

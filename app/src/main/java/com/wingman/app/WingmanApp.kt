@@ -29,6 +29,7 @@ class WingmanApp : Application() {
             android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID)
                 ?.takeIf { it.length >= 8 }?.let { Prefs.deviceId = it }
         }
+        com.wingman.app.core.Referral.readInstallReferrer(this)    // a friend's code from the Play Store link, read once
         com.wingman.app.core.ChatHistory.init(this)
         com.wingman.app.core.Memory.init(this)            // after ChatHistory: its daily prune trims old saved chats too
         val nm = getSystemService(NotificationManager::class.java)

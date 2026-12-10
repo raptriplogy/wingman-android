@@ -155,8 +155,31 @@ object Voxtale {
         Prefs.billingTag = o.optString("billing_tag", "")
         Prefs.planGift = o.optBoolean("gift", false)
         Prefs.giftReason = if (o.isNull("gift_reason")) "" else o.optString("gift_reason")
+        Prefs.rewardsOn = o.optBoolean("referrals", false)
         noteUpdateGate(o)
         o.optString("email").takeIf { it.isNotBlank() && signedIn() }?.let { Prefs.voxtaleEmail = it }   // a Google sign-in learns it here
+    }
+
+    // ---------------------------------------------------------------- invite friends
+
+    /** The Rewards page: this account's code and link, the ladder, and its friends (GET /wingman/referral). */
+    suspend fun referral(): JSONObject = withContext(Dispatchers.IO) {
+        try {
+            send("/wingman/referral", null, "GET").use { JSONObject(it.body?.string().orEmpty()) }
+        } catch (e: java.io.IOException) { throw NetworkError(networkMessage(e)) }
+    }
+
+    /** A friend's code (from the install link or typed). The server checks this phone's guest pass, so one is made first if
+     *  this phone has none. Returns the server's message; a refusal is an [AiException] with its reason. */
+    suspend fun claimCode(code: String): String = withContext(Dispatchers.IO) {
+        try {
+            if (Prefs.wingmanGuest.isBlank()) runCatching { guestToken() }
+            post("/wingman/referral/claim", JSONObject().put("code", code.trim())).use { resp ->
+                val o = JSONObject(resp.body?.string().orEmpty())
+                if (o.has("balance")) { Prefs.balance = o.optInt("balance", Prefs.balance); Prefs.planLeft = Prefs.balance + Prefs.freeLeft }
+                o.optString("message")
+            }.also { runCatching { refreshPlanNow() } }   // making a guest pass above wrote guest numbers: put the account's back
+        } catch (e: java.io.IOException) { throw NetworkError(networkMessage(e)) }
     }
 
     // ---------------------------------------------------------------- paid plans
@@ -312,6 +335,7 @@ object Voxtale {
                     Prefs.balance = o.optInt("balance", Prefs.balance)
                     Prefs.freeLeft = o.optInt("free_left", Prefs.freeLeft)
                     Prefs.planLeft = Prefs.balance + Prefs.freeLeft
+                    if (o.optString("charged") != "null") Prefs.nudgePicks = Prefs.nudgePicks + 1     // for the invite nudge
                 }
             }
         }

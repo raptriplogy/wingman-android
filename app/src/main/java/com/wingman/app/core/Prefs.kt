@@ -61,6 +61,19 @@ object Prefs {
     fun giftPlanLabel() = "Max (" + (if (giftReason == "tester") "free for testers" else "launch gift") + ")"
     /** The end of the last gift the celebration was shown for (GiftCelebration), so each gift shows once. */
     var giftCelebrated: Long get() = sp.getLong("giftCelebrated", 0L); set(v) = sp.edit().putLong("giftCelebrated", v).apply()
+    // ---- invite friends (core/Referral, ui/RewardsActivity)
+    /** The server has the Rewards page (/wingman/me "referrals"); off on older servers, so nothing shows. */
+    var rewardsOn: Boolean get() = b("rewardsOn", false); set(v) = pb("rewardsOn", v)
+    /** The friend's code this phone was installed with (Google Play's install referrer), until it is sent after sign-in. */
+    var refCode: String get() = s("refCode", ""); set(v) = ps("refCode", v.trim())
+    /** The install referrer has been read (it is read once). */
+    var refRead: Boolean get() = b("refRead", false); set(v) = pb("refRead", v)
+    /** Friends rewarded when the Rewards page last showed: more now means confetti. */
+    var rewardsSeen: Int get() = i("rewardsSeen", 0); set(v) = pi("rewardsSeen", v)
+    /** The "invite friends" nudge: picks counted, when it last showed, and "no thanks" taps (two stop it for good). */
+    var nudgePicks: Int get() = i("nudgePicks", 0); set(v) = pi("nudgePicks", v)
+    var nudgeAt: Long get() = sp.getLong("nudgeAt", 0L); set(v) = sp.edit().putLong("nudgeAt", v).apply()
+    var nudgeNo: Int get() = i("nudgeNo", 0); set(v) = pi("nudgeNo", v)
     /** Away mode: open to every signed-in account, as the server last said. */
     fun awayAllowed() = planAway
 

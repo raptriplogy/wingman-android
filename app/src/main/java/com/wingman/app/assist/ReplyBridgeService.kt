@@ -34,6 +34,8 @@ import kotlin.coroutines.resume
  * - [USED]: {genId, text, pkg, contact} → {} (charges the reply, teaches Memory)
  * - [REPLIES] with "polish" (what they typed): three versions of it, with "labels" (Fixed, Smoother, Shorter or Formal)
  * - [SETUP]: {} → {} (opens Android's digital assistant settings)
+ * - [OPEN]: {screen: "plans" or "rewards"} → {} (opens that Wingman screen)
+ * An answer with an error may carry need = "limit" (out of replies) and rewards = true (the Rewards page is there).
  */
 class ReplyBridgeService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -50,6 +52,13 @@ class ReplyBridgeService : Service() {
                     putBoolean("signedIn", Voxtale.signedIn())
                 })
                 SETUP -> { WingmanAssistService.openSettings(this@ReplyBridgeService); answer(Bundle()) }
+                OPEN -> {
+                    val screen = if (data.getString("screen") == "rewards") com.wingman.app.ui.RewardsActivity::class.java
+                                 else com.wingman.app.ui.PlansActivity::class.java
+                    runCatching { startActivity(Intent(this@ReplyBridgeService, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        .putExtra(com.wingman.app.ui.PlansActivity.EXTRA_SOURCE, "keyboard_limit")) }
+                    answer(Bundle())
+                }
                 USED -> {
                     val id = data.getString("genId")
                     val app = KnownApps.labelOf(this@ReplyBridgeService, data.getString("pkg"))
@@ -85,6 +94,7 @@ class ReplyBridgeService : Service() {
                 out.putString("polishMode", set.mode)
             } catch (e: AiException) {
                 out.putString("error", e.message ?: "Couldn't polish it")
+                limitInfo(e, out)
             } catch (e: Exception) {
                 out.putString("error", "Couldn't polish it: ${e.message ?: e.javaClass.simpleName}")
             }
@@ -119,10 +129,18 @@ class ReplyBridgeService : Service() {
             out.putString("source", if (read != null) "screen" else "their")
         } catch (e: AiException) {
             out.putString("error", e.message ?: "Couldn't get replies")
+                limitInfo(e, out)
         } catch (e: Exception) {
             out.putString("error", "Couldn't get replies: ${e.message ?: e.javaClass.simpleName}")
         }
         return out
+    }
+
+    /** Out of replies: the keyboard offers Recharge and, when the server has it, inviting friends. */
+    private fun limitInfo(e: AiException, out: Bundle) {
+        if (e !is com.wingman.app.core.LimitHit) return
+        out.putString("need", "limit")
+        out.putBoolean("rewards", Prefs.rewardsOn && Voxtale.signedIn())
     }
 
     override fun onCreate() { super.onCreate(); Prefs.init(this); Memory.init(this) }
@@ -133,5 +151,6 @@ class ReplyBridgeService : Service() {
         const val REPLIES = 2
         const val USED = 3
         const val SETUP = 4
+        const val OPEN = 5
     }
 }

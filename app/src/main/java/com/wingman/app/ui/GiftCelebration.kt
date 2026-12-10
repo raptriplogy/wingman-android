@@ -49,7 +49,22 @@ object GiftCelebration {
         val until = SimpleDateFormat("d MMMM", Locale.getDefault()).format(Date(Prefs.planProUntil))
         val days = ((Prefs.planProUntil - System.currentTimeMillis() + 43_200_000L) / 86_400_000L).coerceAtLeast(1)   // nearest whole day
         val name = when (Prefs.planName) { "pro" -> "Pro"; "plus" -> "Plus"; else -> "Max" }
+        val why = if (tester) "Thanks for helping us test Wingman. Here's $days days of $name on us, no card needed."
+                  else "You joined in our first days, so $days days of $name are on us. No card, nothing to cancel."
+        val perks = listOf(
+            "${Prefs.planLimit.takeIf { it > 0 } ?: 120} replies a day",
+            "Auto-reply when you're busy",
+            "Replies that sound like you",
+        )
+        celebrate(a, if (tester) "Thank you, tester" else "Launch gift", "Wingman $name is yours, free", why, perks,
+            "Free until $until. It ends by itself.", "Start using $name")
+    }
 
+    /** The confetti card: a pill, a headline, a line, an optional list of perks and footnote, and one button that closes it.
+     *  Also the Rewards page's "a friend joined" moment. */
+    fun celebrate(a: AppCompatActivity, pill: String, headline: String, why: String, perks: List<String> = emptyList(),
+                  footnote: String? = null, button: String = "Nice") {
+        if (a.isFinishing || a.isDestroyed) return
         val dialog = Dialog(a, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val root = FrameLayout(a).apply { setBackgroundColor(0xCC140418.toInt()) }
@@ -73,24 +88,18 @@ object GiftCelebration {
             clipToOutline = true
         }, LinearLayout.LayoutParams(a.dp(84), a.dp(84)))
 
-        card.addView(Design.pill(a, if (tester) "Thank you, tester" else "Launch gift", Design.VIOLET),
+        card.addView(Design.pill(a, pill, Design.VIOLET),
             card.lpWrap(16).apply { gravity = Gravity.CENTER_HORIZONTAL })
-        card.addView(Design.title(a, "Wingman $name is yours, free", Design.T_HEADLINE).apply {
+        card.addView(Design.title(a, headline, Design.T_HEADLINE).apply {
             gravity = Gravity.CENTER
             ViewCompat.setAccessibilityHeading(this, true)
         }, card.lp(12))
-        val why = if (tester) "Thanks for helping us test Wingman. Here's $days days of $name on us, no card needed."
-                  else "You joined in our first days, so $days days of $name are on us. No card, nothing to cancel."
         card.addView(Design.body(a, why, Design.T_BODY).apply {
             gravity = Gravity.CENTER
             setTextColor(Design.textDim(a))
         }, card.lp(8))
 
-        val perks = listOf(
-            "${Prefs.planLimit.takeIf { it > 0 } ?: 120} replies a day",
-            "Auto-reply when you're busy",
-            "Replies that sound like you",
-        )
+        if (perks.isNotEmpty()) {
         val list = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             background = Design.rounded(Design.tint(a), a.dp(Design.radius(18)).toFloat())
@@ -104,11 +113,12 @@ object GiftCelebration {
             list.addView(line, list.lp(4))
         }
         card.addView(list, card.lp(16))
-        card.addView(Design.body(a, "Free until $until. It ends by itself.", Design.T_SMALL).apply {
+        }
+        if (footnote != null) card.addView(Design.body(a, footnote, Design.T_SMALL).apply {
             gravity = Gravity.CENTER
             setTextColor(Design.textDim(a))
         }, card.lp(12))
-        card.addView(Design.primaryButton(a, "Start using $name") { dialog.dismiss() }, card.lp(16))
+        card.addView(Design.primaryButton(a, button) { dialog.dismiss() }, card.lp(16))
 
         root.addView(card, FrameLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
             marginStart = a.dp(20); marginEnd = a.dp(20)

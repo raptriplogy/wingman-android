@@ -60,6 +60,7 @@ class HomePage(private val a: HomeActivity) {
     private val moreReplies: Button
 
     private var styleRow: Row? = null
+    private var inviteRow: Row? = null
     private var awayRow: Row? = null
 
     init {
@@ -187,6 +188,9 @@ class HomePage(private val a: HomeActivity) {
 
         // ------------------------------------------------------------ 4. the extras, one tap away
         val g = c.group(16)
+        inviteRow = g.row("Invite friends, earn replies", "25 free replies for each friend who uses Wingman") {
+            a.startActivity(Intent(a, RewardsActivity::class.java))
+        }
         styleRow = g.row("Sound like me") { a.startActivity(Intent(a, StyleActivity::class.java)) }
         awayRow = g.row("Auto-reply for me") { a.openAutoReplyTab() }
     }
@@ -229,6 +233,7 @@ class HomePage(private val a: HomeActivity) {
             Prefs.awayAllowed() -> "Answers messages you don't open"
             else -> "Sign in to use it, free"
         }
+        inviteRow?.visible = Prefs.rewardsOn && Voxtale.signedIn()
         styleRow?.subtitle = styleText
         awayRow?.value = if (Prefs.awayEnabled) "On" else "Off"
         awayRow?.subtitle = awayText

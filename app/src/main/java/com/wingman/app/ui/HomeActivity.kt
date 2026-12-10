@@ -224,6 +224,8 @@ class HomeActivity : AppCompatActivity() {
             if (Prefs.updateRequired && resumed)
                 startActivity(Intent(this@HomeActivity, UpdateRequiredActivity::class.java))
             else if (resumed) GiftCelebration.maybeShow(this@HomeActivity)      // a free Max just arrived: confetti, once
+            if (ok) com.wingman.app.core.Referral.sendWaiting()?.let { toast(it); refresh() }   // the friend's code, after sign-in
+            if (resumed && !isFinishing) InviteNudge.maybeShow(this@HomeActivity)
         }
     }
 

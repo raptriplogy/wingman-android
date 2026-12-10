@@ -58,6 +58,10 @@ class TopUpActivity : AppCompatActivity(), PaymentResultWithDataListener {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()
         })
+        if (Prefs.rewardsOn && com.wingman.app.core.Voxtale.signedIn()) card.addView(Design.ghostButton(this, "Invite friends for free replies") {
+            startActivity(Intent(this, RewardsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+        })
         card.addView(Design.ghostButton(this, "Not now") { finish() })
 
         val root = FrameLayout(this).apply { setOnClickListener { finish() } }

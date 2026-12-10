@@ -65,6 +65,8 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
         setScrollContent(col, back = true)
         col.h1("Recharge")
         col.body("Pay once, use them whenever. A reply counts only when you send or copy one: asking again or closing the bubble is free. Replies last a year from your last recharge.")
+        if (Prefs.rewardsOn && Voxtale.signedIn()) col.group(16).row("Invite friends, earn free replies",
+            "25 free replies for each friend who uses Wingman") { startActivity(Intent(this, RewardsActivity::class.java)) }
 
         current = col.card(20)
         current.background = Design.rounded(Design.tint(this), dp(Design.shapes().card).toFloat())
@@ -199,7 +201,7 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
             val lines = (0 until items.length()).map { items.getJSONObject(it) }.joinToString("\n") { o ->
                 val day = android.text.format.DateFormat.format("d MMM", (o.optDouble("created_at") * 1000).toLong())
                 val what = when (o.optString("kind")) {
-                    "purchase" -> "Recharge"; "auto" -> "Auto-recharge"; "welcome" -> "Welcome replies"; "grant" -> "Gift"
+                    "purchase" -> "Recharge"; "auto" -> "Auto-recharge"; "welcome" -> "Welcome replies"; "grant" -> "Gift"; "referral" -> "Friend reward"
                     "usage" -> "Used"; "clawback" -> "Refunded"; "expire" -> "Lapsed"; else -> o.optString("kind")
                 }
                 val d = o.optInt("delta")
