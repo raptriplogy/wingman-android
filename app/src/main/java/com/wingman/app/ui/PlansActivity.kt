@@ -104,8 +104,9 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
             card.tag = p.id
         }
         status = col.status()
-        col.note(if (fromPlay) "Payments go through Google Play. Free replies: ${Prefs.freeDaily} a day, used before your balance."
-                 else "Payments go through Razorpay: UPI, cards or netbanking. Free replies: ${Prefs.freeDaily} a day, used before your balance.")
+        val freeNote = if (Prefs.freeDaily > 0) " Free replies: ${Prefs.freeDaily} a day, used before your balance." else ""
+        col.note(if (fromPlay) "Payments go through Google Play.$freeNote"
+                 else "Payments go through Razorpay: UPI, cards or netbanking.$freeNote")
 
         Billing.onResult = { ok, msg ->
             runOnUiThread {
@@ -151,7 +152,7 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
         current.visibility = if (Voxtale.signedIn()) View.VISIBLE else View.GONE
         val bal = Prefs.balance
         currentText.text = (if (bal > 0) "You have $bal replies." else "Your balance is empty.") +
-            " Free today: ${Prefs.freeLeft} of ${Prefs.freeDaily}."
+            (if (Prefs.freeDaily > 0) " Free today: ${Prefs.freeLeft} of ${Prefs.freeDaily}." else "")
         manageButton.visibility = if (Prefs.paidEver || bal > 0) View.VISIBLE else View.GONE
         val a = Prefs.auto()
         autoSwitch?.let { sw ->

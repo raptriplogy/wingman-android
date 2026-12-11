@@ -831,7 +831,7 @@ class OverlayController(private val svc: ReplyAccessibilityService) {
         hint.visibility = View.GONE
         setStatus(Icon.WARN, warn, "You're out of replies")
         list.addView(TextView(ctx).apply {
-            text = "Recharge to keep going. Your ${Prefs.freeDaily} free replies come back at 5:30 am India time."
+            text = "Recharge to keep going." + (if (Prefs.freeDaily > 0) " Your ${Prefs.freeDaily} free replies come back at 5:30 am India time." else "")
             textSize = 14f; setTextColor(textDim); setLineSpacing(0f, 1.15f)
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) })
         list.addView(TextView(ctx).apply {

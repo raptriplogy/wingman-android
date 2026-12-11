@@ -47,7 +47,7 @@ class TopUpActivity : AppCompatActivity(), PaymentResultWithDataListener {
             isClickable = true                    // a tap on the card doesn't close it
         }
         card.addView(Design.title(this, "You're out of replies", 22f))
-        card.addView(Design.body(this, "Recharge ${Billing.replies(n)} replies and keep going. They last a year, and your ${Prefs.freeDaily} free replies come back at 5:30 am India time."),
+        card.addView(Design.body(this, "Recharge ${Billing.replies(n)} replies and keep going. They last a year." + (if (Prefs.freeDaily > 0) " Your ${Prefs.freeDaily} free replies come back at 5:30 am India time." else "")),
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         buy = Design.primaryButton(this, label()) { requireAge { start() } }
         card.addView(buy, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })

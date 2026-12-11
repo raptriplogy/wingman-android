@@ -448,12 +448,12 @@ class HomePage(private val a: HomeActivity) {
         repliesNote.text = when {
             !known && a.planChecking -> ""
             !known -> "Check your internet, then try again."
-            guest && left > 0 -> "Free to try. Sign in (free) for more replies every day."
+            guest && left > 0 -> "Free to try. Sign in (free) for more free replies."
             guest -> "You've used your free tries. Sign in with your email to keep going, it's free."
             Prefs.balance > 0 -> "${Prefs.balance} recharged" + (if (Prefs.freeLeft > 0) " + ${Prefs.freeLeft} free today" else "") +
                 (if (Prefs.balance <= Prefs.auto().optInt("threshold", 50) && !Prefs.auto().optBoolean("enabled")) ". Running low." else "")
             Prefs.freeLeft > 0 -> "${Prefs.freeLeft} free today. Recharge for more."
-            else -> "Out of replies. Recharge, or ${Prefs.freeDaily} free ones come back at 5:30 am."
+            else -> "Out of replies. Recharge to keep going" + (if (Prefs.freeDaily > 0) ", or ${Prefs.freeDaily} free ones come back at 5:30 am." else ".")
         }
         repliesNote.visibility = if (repliesNote.text.isEmpty()) View.GONE else View.VISIBLE
 

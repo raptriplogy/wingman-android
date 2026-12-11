@@ -37,7 +37,7 @@ object Prefs {
     // ---- the recharge balance (/wingman/me): replies bought, today's free ones, auto-recharge, the 18+ answer
     var balance: Int get() = i("balance", 0); set(v) = pi("balance", v)
     var freeLeft: Int get() = i("freeLeft", 0); set(v) = pi("freeLeft", v)
-    var freeDaily: Int get() = i("freeDaily", 3); set(v) = pi("freeDaily", v)
+    var freeDaily: Int get() = i("freeDaily", 0); set(v) = pi("freeDaily", v)
     var paidEver: Boolean get() = b("paidEver", false); set(v) = pb("paidEver", v)
     /** /me's "auto" object as JSON: enabled, status (off, setting_up, active, pending, paused, failed), pack, threshold. */
     var autoJson: String get() = s("autoJson", "{}"); set(v) = ps("autoJson", v)

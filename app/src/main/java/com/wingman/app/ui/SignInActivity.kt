@@ -40,7 +40,7 @@ class SignInActivity : AppCompatActivity() {
         val col = column()
         setScrollContent(col, back = true)
         col.h1("Sign in")
-        col.body("It's free, and you get more replies every day. One tap with Google, or we email you a code.")
+        col.body("It's free, and you get more free replies. One tap with Google, or we email you a code.")
 
         // ------------------------------------------------------------ 1. Google, or the email
         stepEmail = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

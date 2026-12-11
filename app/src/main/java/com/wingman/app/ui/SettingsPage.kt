@@ -164,7 +164,7 @@ class SettingsPage(private val a: HomeActivity) {
             a.planChecking && Prefs.planName.isEmpty() -> "Checking…"
             Prefs.planName == "guest" -> "$left free replies left"
             Prefs.planName.isEmpty() -> "Couldn't reach Wingman. Check your internet."
-            else -> "$left replies left: ${Prefs.balance} recharged + ${Prefs.freeLeft} free today" +
+            else -> "$left replies left" + (if (Prefs.freeDaily > 0) ": ${Prefs.balance} recharged + ${Prefs.freeLeft} free today" else "") +
                 (if (Prefs.auto().optBoolean("enabled")) "\nAuto-recharge is on" else "")
         }
         plan.title = "Recharge"

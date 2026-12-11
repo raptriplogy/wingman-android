@@ -148,7 +148,7 @@ object Voxtale {
         Prefs.weekUsed = o.optBoolean("week_pass_used", false)
         Prefs.balance = o.optInt("balance", 0)
         Prefs.freeLeft = o.optInt("free_left", 0)
-        Prefs.freeDaily = o.optInt("free_daily", 3)
+        Prefs.freeDaily = o.optInt("free_daily", 0)
         Prefs.paidEver = o.optBoolean("paid", false)
         Prefs.autoJson = (o.optJSONObject("auto") ?: JSONObject()).toString()
         o.optJSONArray("packs")?.let { Prefs.packsJson = it.toString() }
