@@ -68,6 +68,26 @@ object Billing : PurchasesUpdatedListener {
         installer == "com.android.vending"
     } catch (e: Exception) { false }
 
+    /**
+     * Is the buyer in India? Razorpay and rupee prices are only for India: elsewhere the Play build sells through Google
+     * Play alone. Play's own answer (the account's Play country) once it is known, else the SIM's, else the phone's region.
+     */
+    fun inIndia(ctx: Context): Boolean {
+        val play = Prefs.raw().getString("playCountry", null).orEmpty()
+        if (play.isNotBlank()) return play.equals("IN", ignoreCase = true)
+        val sim = try {
+            (ctx.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager)?.simCountryIso.orEmpty()
+        } catch (e: Exception) { "" }
+        return sim.ifBlank { java.util.Locale.getDefault().country }.equals("IN", ignoreCase = true)
+    }
+
+    /** Play answered, but has no packs for this country (or it never answered): what to tell a buyer outside India. */
+    private var noPacks = false
+    fun cantSell() = if (noPacks) "Recharge isn't available in your country yet." else "Google Play isn't available right now. Try again in a minute."
+
+    /** The price to show for [plan]: Play's, else Wingman's own in rupees for a buyer in India, else null (not known yet). */
+    fun label(ctx: Context, plan: String): String? = price(plan) ?: if (inIndia(ctx)) "₹${RUPEES[plan]}" else null
+
     private suspend fun ready(ctx: Context): BillingClient? {
         client?.takeIf { it.isReady }?.let { return it }
         val c = client ?: BillingClient.newBuilder(ctx.applicationContext)
@@ -95,12 +115,19 @@ object Billing : PurchasesUpdatedListener {
     /** Loads Play's prices (shown in the buyer's currency). False when Play isn't reachable. */
     suspend fun load(ctx: Context): Boolean {
         val c = ready(ctx) ?: return false
+        c.getBillingConfigAsync(com.android.billingclient.api.GetBillingConfigParams.newBuilder().build()) { r, config ->
+            val country = config?.countryCode
+            if (r.responseCode == BillingClient.BillingResponseCode.OK && !country.isNullOrBlank())
+                Prefs.raw().edit().putString("playCountry", country).apply()
+        }
         for ((type, ids) in listOf(BillingClient.ProductType.SUBS to SUBS.toList(), BillingClient.ProductType.INAPP to INAPP)) {
             if (ids.isEmpty()) continue
             val params = QueryProductDetailsParams.newBuilder().setProductList(ids.map {
                 QueryProductDetailsParams.Product.newBuilder().setProductId(it).setProductType(type).build()
             }).build()
             val res = c.queryProductDetails(params)
+            if (type == BillingClient.ProductType.INAPP)
+                noPacks = res.billingResult.responseCode == BillingClient.BillingResponseCode.OK && res.productDetailsList.isNullOrEmpty()
             res.productDetailsList?.forEach { details[it.productId] = it }
         }
         return details.isNotEmpty()

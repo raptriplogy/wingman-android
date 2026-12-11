@@ -76,7 +76,7 @@ class TopUpActivity : AppCompatActivity(), PaymentResultWithDataListener {
     }
 
     /** "Get 50 more · ₹9": Play's own price when it has loaded, else the server's. */
-    private fun label() = "Recharge ${Billing.replies(PACK)} replies · ${Billing.price(PACK) ?: "₹${Billing.RUPEES[PACK]}"}"
+    private fun label() = "Recharge ${Billing.replies(PACK)} replies${Billing.label(this, PACK)?.let { " · $it" } ?: ""}"
 
     private fun start() {
         if (!Voxtale.signedIn()) {
@@ -86,6 +86,7 @@ class TopUpActivity : AppCompatActivity(), PaymentResultWithDataListener {
         if (!fromPlay) { razorpay(PACK, null); return }
         lifecycleScope.launch {
             if (!Billing.buy(this@TopUpActivity, PACK)) {
+                if (!Billing.inIndia(this@TopUpActivity)) { status.text = Billing.cantSell(); return@launch }
                 status.text = "Google Play isn't available right now, so here's Razorpay (UPI, cards)."
                 razorpay(PACK, null)
             }

@@ -273,7 +273,14 @@ object Languages {
         "portuguese" to "Português Portuguese",
         "arabic" to "العربية Arabic",
         "indonesian" to "Bahasa Indonesia",
-        "french" to "Français French"
+        "french" to "Français French",
+        "vietnamese" to "Vietnamese (Tiếng Việt)",
+        "korean" to "Korean (한국어)",
+        "chinese" to "Chinese (中文)",
+        "japanese" to "Japanese (日本語)",
+        "russian" to "Russian (Русский)",
+        "german" to "German (Deutsch)",
+        "thai" to "Thai (ไทย)"
     )
 
     /** Short label for the bubble's language pill. */
@@ -286,7 +293,7 @@ object Languages {
     }
 
     /** Languages whose script the free on-phone reader can't read → screenshots go to the vision AI. */
-    private val VISION_SCRIPTS = setOf("bengali", "tamil", "telugu", "gujarati", "kannada", "malayalam", "punjabi", "urdu", "arabic")
+    private val VISION_SCRIPTS = setOf("bengali", "tamil", "telugu", "gujarati", "kannada", "malayalam", "punjabi", "urdu", "arabic", "korean", "chinese", "japanese", "russian", "thai")
     fun needsVision(code: String) = code in VISION_SCRIPTS
     fun prefersDevanagari(code: String) = code == "hindi" || code == "marathi"
 

@@ -125,10 +125,11 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun allSteps(): List<Step> = buildList {
+        val india = com.wingman.app.core.Billing.inIndia(this@OnboardingActivity)
         add(Step(
             "welcome", GuideAnimView.Scene.KEYBOARD_DEMO,
             "Never get stuck on a reply",
-            "Family, friends, work or a date: type with the Wingman keyboard and tap “Write with AI” above the keys. Wingman reads the mood and gives you 3 replies that sound like you, in English, Hinglish, বাংলা and more.",
+            "Family, friends, work or a date: type with the Wingman keyboard and tap “Write with AI” above the keys. Wingman reads the mood and gives you 3 replies that sound like you, in ${if (india) "English, Hinglish, বাংলা and more" else "the language of the chat"}.",
             "Get started", { next() }
         ))
         // 18 or older: its own question, two equal answers (it used to be a small tick at sign-in that people missed)
@@ -152,9 +153,9 @@ class OnboardingActivity : AppCompatActivity() {
                     .show()
             }
         ))
-        // Hindi and Hinglish verbs change with the speaker ("kar rahi hu" / "kar raha hu"): asked once, so a woman's
-        // replies never come out as a man's (core/Gender.fix makes sure of it)
-        add(Step(
+        // Hindi and Hinglish verbs change with the speaker ("kar rahi hu" / "kar raha hu"): asked once in India, so a woman's
+        // replies never come out as a man's (core/Gender.fix makes sure of it). Elsewhere it stays in Settings.
+        if (india) add(Step(
             "gender", GuideAnimView.Scene.WRITE_AS,
             "How should replies talk about you?",
             "In Hindi and Hinglish, \"main aa rahi hu\" and \"main aa raha hu\" are different. Pick one so your replies sound like you. You can change it in Settings.",

@@ -49,7 +49,7 @@ class App : Application() {
                 SubtypeSettings.init(ctx)
                 RichInputMethodManager.init(ctx)
                 checkVersionUpgrade(ctx)
-                helium314.keyboard.wingman.WingmanLanguages.setUpOnce(ctx)    // English with Hinglish, first time only
+                helium314.keyboard.wingman.WingmanLanguages.setUpOnce(ctx)    // the languages of the phone's country, first time only
             },
             scope.launch { FoldableUtils.init(ctx) },
             scope.launch { Settings.init(ctx) },

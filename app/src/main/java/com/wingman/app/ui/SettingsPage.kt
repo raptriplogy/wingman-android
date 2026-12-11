@@ -155,7 +155,7 @@ class SettingsPage(private val a: HomeActivity) {
         kbLanguages.subtitle = "English" + helium314.keyboard.wingman.WingmanLanguages.chosen(a)
             .sortedBy { helium314.keyboard.wingman.WingmanLanguages.ALL.indexOf(it) }
             .joinToString("") { ", " + it.replaceFirstChar(Char::uppercase) } +
-            ". Hinglish and Banglish words come up as you type in English; 🌐 switches to Hindi or Bengali"
+            ". Hinglish and Banglish words come up as you type in English; 🌐 switches to Hindi, Bengali or Vietnamese"
         val signedIn = Voxtale.signedIn()
         val left = maxOf(Prefs.planLeft, 0)
         account.title = if (signedIn) Prefs.voxtaleEmail.ifBlank { "Signed in" } else "Not signed in"

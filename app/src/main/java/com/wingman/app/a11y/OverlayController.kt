@@ -835,7 +835,7 @@ class OverlayController(private val svc: ReplyAccessibilityService) {
             textSize = 14f; setTextColor(textDim); setLineSpacing(0f, 1.15f)
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) })
         list.addView(TextView(ctx).apply {
-            text = "Recharge ${com.wingman.app.core.Billing.replies(com.wingman.app.ui.TopUpActivity.PACK)} replies · ${com.wingman.app.core.Billing.price(com.wingman.app.ui.TopUpActivity.PACK) ?: "₹" + com.wingman.app.core.Billing.RUPEES[com.wingman.app.ui.TopUpActivity.PACK]}"
+            text = "Recharge ${com.wingman.app.core.Billing.replies(com.wingman.app.ui.TopUpActivity.PACK)} replies${com.wingman.app.core.Billing.label(ctx, com.wingman.app.ui.TopUpActivity.PACK)?.let { " · $it" } ?: ""}"
             textSize = 15f; typeface = Design.font(600); setTextColor(goldInk); gravity = Gravity.CENTER
             minHeight = dp(48)
             background = pressable(rounded(gold, 50), 50, goldInk)

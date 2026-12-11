@@ -60,7 +60,7 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
         super.onCreate(savedInstanceState)
         Checkout.preload(applicationContext)
         // The Play build shows Play's price from the first frame (the last one seen), not Wingman's own
-        if (fromPlay) plans.forEach { p -> Billing.price(p.id)?.let { p.shown = it } }
+        if (fromPlay) plans.forEach { p -> p.shown = Billing.label(this, p.id).orEmpty() }
         val col = column()
         setScrollContent(col, back = true)
         col.h1("Recharge")
@@ -230,7 +230,7 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
      * (it shows the buyer's currency); otherwise Wingman's price.
      */
     private fun summary(p: Plan): PlanSummarySheet.Summary {
-        val price = (if (fromPlay) Billing.price(p.id) else null) ?: p.price
+        val price = if (fromPlay) Billing.label(this, p.id).orEmpty() else p.price
         val perks = p.perks + (if (autoWithPurchase) listOf("Auto-recharge: ${p.daily} more for $price when you're down to ${Prefs.auto().optInt("threshold", 50)}") else emptyList())
         return PlanSummarySheet.Summary("${p.daily} replies", perks, price, null, price, false,
             if (fromPlay) "By paying you confirm you're 18 or older" else "Pay with UPI, card or netbanking. By paying you confirm you're 18 or older")
@@ -241,6 +241,7 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
         if (!fromPlay) { razorpay(plan, null); return }
         lifecycleScope.launch {
             if (!Billing.buy(this@PlansActivity, plan)) {
+                if (!Billing.inIndia(this@PlansActivity)) { status.text = Billing.cantSell(); return@launch }
                 status.text = "Google Play isn't available right now, so here's Razorpay (UPI, cards)."
                 razorpay(plan, null)
             }

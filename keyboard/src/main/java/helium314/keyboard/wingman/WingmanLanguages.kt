@@ -15,15 +15,29 @@ import java.util.Locale
  * Wingman's keyboard languages, the Gboard way. English is always on; Hinglish and Banglish (Hindi and Bengali in English
  * letters) are suggested *inside* the English keyboard (HeliBoard's "secondary locales", so no switching); Hindi (हिंदी)
  * and Bengali (বাংলা) are keyboards of their own, reached with the 🌐 key. Dictionaries: assets/dicts (main_hi_zz and
- * main_bn_zz are Hinglish and Banglish).
+ * main_bn_zz are Hinglish and Banglish). Vietnamese is a keyboard of its own too, typed with Telex (event/TelexCombiner).
  */
 object WingmanLanguages {
     const val HINGLISH = "hinglish"
     const val BANGLISH = "banglish"
     const val HINDI = "hindi"
     const val BENGALI = "bengali"
-    val ALL = listOf(HINGLISH, BANGLISH, HINDI, BENGALI)
-    val DEFAULT = setOf(HINGLISH)
+    const val VIETNAMESE = "vietnamese"
+    val ALL = listOf(HINGLISH, BANGLISH, HINDI, BENGALI, VIETNAMESE)
+
+    /** The SIM's country ("in", "vn"), or "" without a SIM. */
+    private fun sim(context: Context): String = try {
+        (context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager)?.simCountryIso.orEmpty().lowercase()
+    } catch (e: Exception) { "" }
+
+    /** What a new phone starts with: Vietnamese in Vietnam, Banglish in Bangladesh, Hinglish in India, else only English. */
+    fun default(languages: List<String>, sim: String): Set<String> = when {
+        sim == "vn" || "vi" in languages -> setOf(VIETNAMESE)
+        sim == "bd" -> setOf(BANGLISH)
+        sim == "in" || sim == "" -> setOf(HINGLISH)
+        else -> emptySet()
+    }
+    private fun default(context: Context) = default(SubtypeSettings.getSystemLocales().map { it.language }, sim(context))
 
     private const val CHOSEN = "wingman_languages"
 
@@ -31,13 +45,14 @@ object WingmanLanguages {
         HINGLISH -> "Hinglish (Hindi in English letters)"
         BANGLISH -> "Banglish (Bengali in English letters)"
         HINDI -> "Hindi keyboard (हिंदी)"
+        VIETNAMESE -> "Vietnamese keyboard, Telex (Tiếng Việt)"
         else -> "Bengali keyboard (বাংলা)"
     }
 
     fun chosen(context: Context): Set<String> =
-        context.prefs().getStringSet(CHOSEN, null)?.filter { it in ALL }?.toSet() ?: DEFAULT
+        context.prefs().getStringSet(CHOSEN, null)?.filter { it in ALL }?.toSet() ?: default(context)
 
-    /** First run of the keyboard: English with Hinglish, unless the person already picked languages in its own settings. */
+    /** First run of the keyboard: the languages of the phone's country ([default]), unless the person already picked languages in its own settings. */
     fun setUpOnce(context: Context) {
         val p = context.prefs()
         if (p.contains(CHOSEN)) return
@@ -45,19 +60,22 @@ object WingmanLanguages {
             p.edit().putStringSet(CHOSEN, emptySet()).apply()     // theirs: leave it alone
             return
         }
-        apply(context, DEFAULT)
+        apply(context, default(context))
     }
 
-    /** Turns on exactly these languages (English always), and selects English. */
+    /** Turns on exactly these languages (English always), and selects English, or Vietnamese when it is on. */
     fun apply(context: Context, codes: Set<String>) {
         val p = context.prefs()
-        val english = resource("en-IN") ?: resource("en-US") ?: return
+        val india = sim(context).let { it == "in" || it == "" } && VIETNAMESE !in codes     // en-IN has the rupee key
+        val english = resource("en-IN").takeIf { india } ?: resource("en-US") ?: return
+        val vietnamese = resource("vi").takeIf { VIETNAMESE in codes }
         val secondary = listOfNotNull(
             "hi-Latn".takeIf { HINGLISH in codes },
             "bn-Latn".takeIf { BANGLISH in codes }
         ).joinToString(Separators.KV)
         val main = if (secondary.isEmpty()) english else english.with(ExtraValue.SECONDARY_LOCALES, secondary)
         val enabled = listOfNotNull(
+            vietnamese,
             main,
             resource("hi").takeIf { HINDI in codes },
             resource("bn-IN").takeIf { BENGALI in codes }
@@ -70,7 +88,7 @@ object WingmanLanguages {
         p.edit()
             .putString(Settings.PREF_ADDITIONAL_SUBTYPES, SubtypeSettings.createPrefSubtypes(additional))
             .putString(Settings.PREF_ENABLED_SUBTYPES, SubtypeSettings.createPrefSubtypes(enabled))
-            .putString(Settings.PREF_SELECTED_SUBTYPE, main.toPref())
+            .putString(Settings.PREF_SELECTED_SUBTYPE, (vietnamese ?: main).toPref())
             .putStringSet(CHOSEN, codes.filter { it in ALL }.toSet())
             .apply()
         SubtypeSettings.reloadEnabledSubtypes(context)
