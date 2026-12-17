@@ -79,7 +79,7 @@ class QuickActivity : AppCompatActivity() {
                 runCatching { Voxtale.refreshPlan() }
                 busy = false
                 if (thenBuy) { packs(); return@launch }
-                toast("You're signed in" + (if (Prefs.planLeft > 0) ": ${Prefs.planLeft} replies. Tap Write with AI again." else ". Tap Write with AI again."))
+                toast("You're signed in" + (if (Prefs.planLeft > 0) ": ${Prefs.planLeft} replies. Tap the Wingman icon again." else ". Tap the Wingman icon again."))
                 finish()
             } catch (e: GoogleSignIn.Cancelled) {
                 finish()
@@ -131,7 +131,7 @@ class QuickActivity : AppCompatActivity() {
 
     private fun buy(plan: String) {
         Billing.onResult = { ok, msg ->
-            runOnUiThread { toast(msg + if (ok) ". Tap Write with AI again." else ""); finish() }
+            runOnUiThread { toast(msg + if (ok) ". Tap the Wingman icon again." else ""); finish() }
         }
         Billing.onCancel = { runOnUiThread { finish() } }
         lifecycleScope.launch {

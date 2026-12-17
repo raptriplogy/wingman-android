@@ -427,18 +427,21 @@ class GuideAnimView(ctx: Context, private val scene: Scene) : View(ctx) {
         bubbleMark.draw(c)
     }
 
-    /** Nothing typed: the strip's "Write with AI" pill at the right (keyboard wingman/WingmanHint), pressed by [press]. */
-    private fun writeWithAi(c: Canvas, kbTop: Float, press: Float) {
+    /** The strip's right end as it is now: the small Wingman key, then the mic (keyboard SuggestionStripView); [press] lights the key. */
+    private fun stripKey(c: Canvas, kbTop: Float, press: Float) {
         val y = kbTop + 0.04f
-        p.color = (Design.VIOLET and 0x00FFFFFF) or ((0x18 + (0x40 * press).toInt()) shl 24)
-        r.set(gx(0.47f), gy(y) - 13 * d, gx(0.95f), gy(y) + 13 * d); c.drawRoundRect(r, 13 * d, 13 * d, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f * d; p.color = Design.VIOLET
-        c.drawRoundRect(r, 13 * d, 13 * d, p); p.style = Paint.Style.FILL
-        keyMark(c, 0.53f, y, 9.5f)
-        text(c, "Write with AI", 0.6f, y + 0.012f, 8.5f, ink, bold = true)
+        p.color = (Design.VIOLET and 0x00FFFFFF) or ((0x55 * press).toInt() shl 24)
+        c.drawCircle(gx(0.8f), gy(y), 14 * d, p)
+        keyMark(c, 0.8f, y, 10f)
+        // the mic: a rounded capsule, its cradle and stand
+        p.color = 0xFF4A4458.toInt()
+        r.set(gx(0.92f) - 3.2f * d, gy(y) - 7 * d, gx(0.92f) + 3.2f * d, gy(y) + 2 * d); c.drawRoundRect(r, 3.2f * d, 3.2f * d, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * d
+        r.set(gx(0.92f) - 5.5f * d, gy(y) - 4 * d, gx(0.92f) + 5.5f * d, gy(y) + 5 * d); c.drawArc(r, 0f, 180f, false, p)
+        c.drawLine(gx(0.92f), gy(y) + 5 * d, gx(0.92f), gy(y) + 8 * d, p); p.style = Paint.Style.FILL
     }
 
-    /** The Wingman keyboard in a chat: tap "Write with AI" above the keys, the replies take the keys' place, tap one, it's typed in. */
+    /** The Wingman keyboard in a chat: tap the small Wingman icon above the keys, the replies take the keys' place, tap one, it's typed in. */
     private fun keyboardDemo(c: Canvas) {
         chatBubbles(c, 1f)
         val kbTop = 0.56f
@@ -451,8 +454,8 @@ class GuideAnimView(ctx: Context, private val scene: Scene) : View(ctx) {
         val open = ease(seg(0.26f, 0.34f)) * (1f - seg(0.74f, 0.8f))
         val press = pulse(0.22f)
         if (open < 0.5f) {
-            // nothing typed yet, so the strip says what the key does
-            writeWithAi(c, kbTop, press)
+            // nothing typed yet: an empty strip, the Wingman icon at the right
+            stripKey(c, kbTop, press)
             keys(c, kbTop)
         } else {
             velvetPanel(c, kbTop, listOf("done, gulab jamun pakka 🍮", "haan, dessert meri taraf se", "kitne log hain? utna laungi"),
@@ -460,7 +463,7 @@ class GuideAnimView(ctx: Context, private val scene: Scene) : View(ctx) {
         }
         val toKey = ease(seg(0.06f, 0.2f))
         val toCard = ease(seg(0.44f, 0.58f))
-        val fx = lerp(lerp(0.5f, 0.72f, toKey), 0.42f, toCard)
+        val fx = lerp(lerp(0.5f, 0.8f, toKey), 0.42f, toCard)
         val fy = lerp(lerp(0.95f, kbTop + 0.04f, toKey), kbTop + 0.165f, toCard)
         if (t < 0.72f) finger(c, fx, fy, maxOf(press, pulse(0.62f)))
     }
@@ -487,10 +490,8 @@ class GuideAnimView(ctx: Context, private val scene: Scene) : View(ctx) {
         val press = pulse(0.29f)
         if (open < 0.5f) {
             // typing: word suggestions, and the Wingman key on its own at the right
-            listOf("sunday", "Sunday", "sundays").forEachIndexed { i, w -> text(c, w, 0.06f + i * 0.24f, kbTop + 0.05f, 8.5f, dim) }
-            p.color = (Design.VIOLET and 0x00FFFFFF) or ((0x55 * press).toInt() shl 24)
-            c.drawCircle(gx(0.88f), gy(kbTop + 0.04f), 13 * d, p)
-            keyMark(c, 0.88f, kbTop + 0.04f, 10f)
+            listOf("sunday", "Sunday", "sundays").forEachIndexed { i, w -> text(c, w, 0.06f + i * 0.22f, kbTop + 0.05f, 8.5f, dim) }
+            stripKey(c, kbTop, press)
             keys(c, kbTop)
         } else {
             velvetPanel(c, kbTop, listOf(reply, "is Sunday nahi ho payega, sorry", "next Sunday pakka, promise"),
@@ -498,7 +499,7 @@ class GuideAnimView(ctx: Context, private val scene: Scene) : View(ctx) {
         }
         val toKey = ease(seg(0.22f, 0.27f))
         val toCard = ease(seg(0.44f, 0.58f))
-        val fx = lerp(lerp(0.55f, 0.88f, toKey), 0.42f, toCard)
+        val fx = lerp(lerp(0.55f, 0.8f, toKey), 0.42f, toCard)
         val fy = lerp(lerp(0.95f, kbTop + 0.04f, toKey), kbTop + 0.165f, toCard)
         if (t > 0.2f && t < 0.72f) finger(c, fx, fy, maxOf(press, pulse(0.62f)))
     }

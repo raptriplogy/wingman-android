@@ -251,17 +251,18 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         showWingmanHint()
     }
 
-    /** Nothing typed, so no suggestions: the empty strip says what the Wingman key does ("Write with AI", WingmanHint). */
+    /** Nothing typed, so no suggestions: the Wingman key stays the small logo (the owner's choice: no "Write with AI" pill,
+     *  the strip is kept for word suggestions); the strip only says something when Wingman has an update (WingmanHint). */
     private fun showWingmanHint() {
         if (!suggestedWords.isEmpty() || toolbarContainer.isVisible) return
         val key = pinnedKeys.findViewWithTag<View>(ToolbarKey.WINGMAN) ?: return
         val attrs = Settings.getValues().mInputAttributes
         if (!helium314.keyboard.wingman.WingmanPanel.allowed(attrs.mTargetApplicationPackageName, attrs.mInputType)) return
         suggestionsStrip.removeAllViews()
-        key.isVisible = false            // the key itself becomes the logo + "Write with AI", in the same place
+        key.isVisible = true
         val update = helium314.keyboard.wingman.WingmanUpdate
-        suggestionsStrip.addView(helium314.keyboard.wingman.WingmanHint.make(context, Settings.getValues().mColors,
-            update.state, onUpdate = { update.open(context) }) { key.performClick() },
+        if (update.state.isNotEmpty()) suggestionsStrip.addView(helium314.keyboard.wingman.WingmanHint.make(context, Settings.getValues().mColors,
+            update.state, onUpdate = { update.open(context) }, showWrite = false) { key.performClick() },
             LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         // asks the Wingman app whether an update is waiting (at most every few minutes); redraws the hint if that changed
         update.refresh(context) { if (suggestedWords.isEmpty() && !toolbarContainer.isVisible) showWingmanHint() }

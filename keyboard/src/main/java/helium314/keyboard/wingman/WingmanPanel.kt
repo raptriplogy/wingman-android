@@ -466,10 +466,10 @@ object WingmanPanel {
                             }
                         }
                         b.getString("error") == "no_assistant" -> { setMood(null)
-                            message("To read the chat, make Wingman your phone's digital assistant. Or copy their message, then tap Write with AI.", "Set up") {
+                            message("To read the chat, make Wingman your phone's digital assistant. Or copy their message, then tap the Wingman icon.", "Set up") {
                                 WingmanBridge.ask(c, WingmanBridge.SETUP, Bundle()) {}
                             } }
-                        b.getString("error") == "unreadable" -> { setMood(null); message("Couldn't read this chat. Copy their message, then tap Write with AI.") }
+                        b.getString("error") == "unreadable" -> { setMood(null); message("Couldn't read this chat. Copy their message, then tap the Wingman icon.") }
                         else -> { if (b.getString("error") == null) cache[tone] = b; show(b, fresh = true) }
                     }
                 }

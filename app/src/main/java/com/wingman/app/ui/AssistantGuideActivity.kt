@@ -47,7 +47,7 @@ class AssistantGuideActivity : AppCompatActivity() {
             addView(Design.body(context, text, Design.T_SMALL).apply { setTextColor(Design.text(context)) },
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
-        why.addView(line("✓", "Wingman reads the chat only when you tap Write with AI"), why.lp())
+        why.addView(line("✓", "Wingman reads the chat only when you tap the Wingman icon"), why.lp())
         why.addView(line("✓", "No more copying their message first"), why.lp(10))
         why.addView(line("↺", "Long-press of home or power opens Wingman instead of Google. You can switch back anytime."), why.lp(10))
 
@@ -80,7 +80,7 @@ class AssistantGuideActivity : AppCompatActivity() {
 
     private fun done() {
         title.text = "Done. Wingman can read the chat"
-        result.text = "Now just tap Write with AI in any chat."
+        result.text = "Now just tap the Wingman icon in any chat."
         result.setTextColor(Design.goodText(this)); result.visibility = View.VISIBLE
         open.visibility = View.GONE
         title.postDelayed({ if (!isFinishing) finish() }, 1800)

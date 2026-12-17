@@ -429,7 +429,7 @@ class HomePage(private val a: HomeActivity) {
                 backdrop.blob = Design.tint(a); backdrop.spark = Design.outlineStrong(a)
                 heroPill.text = "1 step left"
                 heroTitle.text = "Wingman is on. One step left"
-                heroBody.text = "Right now you copy their message first. Let Wingman read the chat, then just tap Write with AI."
+                heroBody.text = "Right now you copy their message first. Let Wingman read the chat, then just tap the Wingman icon."
                 heroFix.text = "Let Wingman read the chat"
                 heroFix.setOnClickListener { a.openAssistantSettings() }
             }
@@ -437,7 +437,7 @@ class HomePage(private val a: HomeActivity) {
                 backdrop.panel = Design.VIOLET; backdrop.stroke = null; backdrop.bubble = Color.WHITE
                 backdrop.blob = Design.AMBER; backdrop.spark = Design.VIOLET
                 heroTitle.text = "Wingman is on"
-                heroBody.text = "In any chat, tap Write with AI above the keys."
+                heroBody.text = "In any chat, tap the Wingman icon above the keys."
             }
         }
         hero.setPadding(a.dp(24), a.dp(24), a.dp(24), a.dp(if (pink) 24 else 16))

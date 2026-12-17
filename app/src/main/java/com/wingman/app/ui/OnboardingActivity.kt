@@ -119,7 +119,7 @@ class OnboardingActivity : AppCompatActivity() {
         val whatsNew = Step(
             "upgrade", GuideAnimView.Scene.KEYBOARD_DEMO,
             "Wingman is now a keyboard",
-            "No more floating bubble: tap “Write with AI” above the keys in any chat for 3 replies. GPay, PhonePe and bank apps work without warnings now. Takes a minute to set up.",
+            "No more floating bubble: tap the Wingman icon above the keys in any chat for 3 replies. GPay, PhonePe and bank apps work without warnings now. Takes a minute to set up.",
             "Set up the keyboard", { next() }
         )
         return listOf(whatsNew) + all.filter { it.id in setOf("keyboard", "default", "assistant", "done") }
@@ -135,8 +135,8 @@ class OnboardingActivity : AppCompatActivity() {
         return Step(
             "done", GuideAnimView.Scene.NOTE_DEMO,
             "You're all set",
-            if (signedIn) "Tap “Write with AI” above the keys for 3 replies. Or type a note like “politely say no” and tap Wingman: it writes the message."
-            else "Tap “Write with AI” above the keys for 3 replies. " +
+            if (signedIn) "Tap the Wingman icon above the keys for 3 replies. Or type a note like “politely say no” and tap Wingman: it writes the message."
+            else "Tap the Wingman icon above the keys for 3 replies. " +
                 (if (welcome > 0) "Sign in now and get $welcome free replies." else "Sign in now for more free replies."),
             if (signedIn) "Start using Wingman" else "Sign in with Google" + (if (welcome > 0) " (+$welcome free)" else ""), {
                 finishOnboarding()
@@ -156,7 +156,7 @@ class OnboardingActivity : AppCompatActivity() {
         add(Step(
             "welcome", GuideAnimView.Scene.KEYBOARD_DEMO,
             "Never get stuck on a reply",
-            "Tap “Write with AI” above the keys and get 3 replies that sound like you, in ${if (india) "English, Hinglish, বাংলা and more" else "the language of the chat"}.",
+            "Tap the Wingman icon above the keys and get 3 replies that sound like you, in ${if (india) "English, Hinglish, বাংলা and more" else "the language of the chat"}.",
             "Get started", { next() }
         ))
         // 18 or older: its own question, two equal answers (it used to be a small tick at sign-in that people missed)
@@ -219,7 +219,7 @@ class OnboardingActivity : AppCompatActivity() {
         add(Step(
             "default", GuideAnimView.Scene.KEYBOARD_PICK,
             "Make it your keyboard",
-            "Pick \"Wingman\" in the list. You'll find “Write with AI” above the keys in every chat.",
+            "Pick \"Wingman\" in the list. You'll find the Wingman icon above the keys in every chat.",
             "Choose keyboard", {
                 openedSettingsFor = "default"
                 getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()
@@ -229,7 +229,7 @@ class OnboardingActivity : AppCompatActivity() {
         add(Step(
             "assistant", GuideAnimView.Scene.ASSISTANT,
             "Let Wingman read the chat",
-            "On the next screen, tap “Default digital assistant app” (it says Google), then choose Wingman. It reads the chat only when you tap Write with AI.",
+            "On the next screen, tap “Default digital assistant app” (it says Google), then choose Wingman. It reads the chat only when you tap the Wingman icon.",
             "Open assistant settings", { openedSettingsFor = "assistant"; com.wingman.app.assist.WingmanAssistService.openSettings(this@OnboardingActivity) },
             isDone = { Perms.assistantOn(this@OnboardingActivity) },
             secondary = "Skip: I'll copy their message instead", onSecondary = { next() }

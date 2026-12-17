@@ -29,7 +29,8 @@ object WingmanHint {
 
     /** [update] is WingmanUpdate.state: "available" adds an "Update available" pill on the left; "required" turns the
      *  Write with AI pill into "Update Wingman to keep using AI" (replies don't work on a build the server refuses). */
-    fun make(c: Context, colors: Colors, update: String = "", onUpdate: () -> Unit = {}, onTap: () -> Unit): View {
+    /** [showWrite] false: no "Write with AI" pill (the small key does that); a required update's pill still shows. */
+    fun make(c: Context, colors: Colors, update: String = "", onUpdate: () -> Unit = {}, showWrite: Boolean = true, onTap: () -> Unit): View {
         val d = c.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
         val ink = colors.get(ColorType.TOOL_BAR_KEY)
@@ -79,7 +80,8 @@ object WingmanHint {
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { leftMargin = dp(6) })
                 addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))       // pushes Write with AI to the right edge
             }
-            addView(pill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { rightMargin = dp(6) })
+            if (showWrite || update == "required")
+                addView(pill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { rightMargin = dp(6) })
         }
     }
 }
