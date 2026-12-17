@@ -29,13 +29,16 @@ class AssistantGuideActivity : AppCompatActivity() {
     private lateinit var open: Button
     private lateinit var mock: AssistMockView
     private var wentToSettings = false
+    // Settings > Default apps on every phone (the drawn "Digital assistant app" page stays for phones without it)
+    private var viaApps = WingmanAssistService.viaDefaultApps
+    private lateinit var intro: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val col = column()
         setScrollContent(col, back = true)
-        title = col.h1("Two taps on the next screen")
-        col.body("Android opens its assistant settings. At the top you'll see “Default digital assistant app” with Google under it. It doesn't look like a button, but tap it.")
+        title = col.h1("Make Wingman your assistant")
+        intro = col.body(introText())
         mock = AssistMockView(this)
         col.addView(mock, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(300)).apply { topMargin = dp(20) })
 
@@ -58,7 +61,7 @@ class AssistantGuideActivity : AppCompatActivity() {
 
     private fun go() {
         wentToSettings = true
-        WingmanAssistService.openSettings(this)
+        WingmanAssistService.openSettings(this, viaApps)
     }
 
     override fun onResume() {
@@ -70,11 +73,15 @@ class AssistantGuideActivity : AppCompatActivity() {
         }
         if (WingmanAssistService.isAssistant(this)) done()
         else {
-            result.text = "Not set yet. On that screen, tap the words “Default digital assistant app” (Google is written under them), then choose Wingman."
+            result.text = if (viaApps) "Not set yet. In Default apps, tap “Digital assistant app”, then choose Wingman. If it isn't there, open Settings and search “digital assistant”."
+                else "Not set yet. Tap “Digital assistant app”, then choose Wingman."
             result.setTextColor(Design.dangerText(this)); result.visibility = View.VISIBLE
             open.text = "Try again"
         }
     }
+
+    private fun introText() = if (viaApps) "Your phone opens Default apps. Tap “Digital assistant app”, then choose Wingman. On some phones you'll first see “Default digital assistant app” at the top: tap that too."
+        else "Android opens its assistant settings. At the top you'll see “Default digital assistant app” with Google under it. It doesn't look like a button, but tap it."
 
     override fun onPause() { super.onPause(); mock.stop() }
 
@@ -97,6 +104,7 @@ class AssistMockView(ctx: Context) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var t = 0f                       // 0..1 over one loop
     private var anim: ValueAnimator? = null
+    var viaApps = WingmanAssistService.viaDefaultApps        // page 1 shows Settings > Default apps instead
     private val dark = Design.isDark(ctx)
     private val screen = if (dark) 0xFF1E1A22.toInt() else 0xFFF6F2F8.toInt()
     private val card = if (dark) 0xFF2A2430.toInt() else 0xFFFFFFFF.toInt()
@@ -142,7 +150,21 @@ class AssistMockView(ctx: Context) : View(ctx) {
         p.style = Paint.Style.FILL; p.color = screen; c.drawRoundRect(frame, dp(22f), dp(22f), p)
         val x0 = frame.left + dp(20f)
         val pulse = (t * 4f) % 1f
-        if (t < 0.5f) {
+        if (t < 0.5f && viaApps) {
+            // page 1 on vivo/iQOO: Settings > Default apps, "Digital assistant app" ringed
+            text(c, "Default apps", x0, frame.top + dp(40f), 20f, ink)
+            val box = RectF(frame.left + dp(12f), frame.top + dp(58f), frame.right - dp(12f), frame.top + dp(258f))
+            p.style = Paint.Style.FILL; p.color = card; c.drawRoundRect(box, dp(14f), dp(14f), p)
+            val rows = listOf("Browser app" to "Chrome", "Digital assistant app" to "Google", "Home app" to "System launcher", "Phone app" to "Phone")
+            rows.forEachIndexed { i, (label, value) ->
+                val r = RectF(box.left, box.top + dp(i * 50f), box.right, box.top + dp(i * 50f + 50f))
+                text(c, label, r.left + dp(16f), r.centerY() - dp(2f), 15f, if (i == 1) ink else dim, i == 1)
+                text(c, value, r.left + dp(16f), r.centerY() + dp(16f), 12f, dim)
+                text(c, "›", r.right - dp(26f), r.centerY() + dp(6f), 18f, dim)
+                if (i == 1) { ring(c, r, pulse); badge(c, "1", r.right - dp(4f), r.top) }
+            }
+            text(c, "Tap Digital assistant app", x0, frame.bottom - dp(20f), 14f, rani, true)
+        } else if (t < 0.5f) {
             // page 1: Digital assistant app, drawn like the real screen: the top row (Google) sits in the same card as the
             // switches, with no arrow, so it doesn't look tappable. A finger taps it.
             text(c, "Digital assistant app", x0, frame.top + dp(40f), 20f, ink)

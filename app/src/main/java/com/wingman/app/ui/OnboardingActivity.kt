@@ -229,7 +229,8 @@ class OnboardingActivity : AppCompatActivity() {
         add(Step(
             "assistant", GuideAnimView.Scene.ASSISTANT,
             "Let Wingman read the chat",
-            "On the next screen, tap “Default digital assistant app” (it says Google), then choose Wingman. It reads the chat only when you tap the Wingman icon.",
+            if (com.wingman.app.assist.WingmanAssistService.viaDefaultApps) "On the next screen (Default apps), tap “Digital assistant app”, then choose Wingman. It reads the chat only when you tap the Wingman icon."
+            else "On the next screen, tap “Default digital assistant app” (it says Google), then choose Wingman. It reads the chat only when you tap the Wingman icon.",
             "Open assistant settings", { openedSettingsFor = "assistant"; com.wingman.app.assist.WingmanAssistService.openSettings(this@OnboardingActivity) },
             isDone = { Perms.assistantOn(this@OnboardingActivity) },
             secondary = "Skip: I'll copy their message instead", onSecondary = { next() }
