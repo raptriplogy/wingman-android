@@ -38,6 +38,7 @@ class HomePage(private val a: HomeActivity) {
     private val heroCaution: TextView
     private val heroFix: Button          // pink, on the white card: turn it on / open the setting
     private val heroOpen: Button         // white, on the pink card: open WhatsApp
+    private val heroAssist: Button       // white, on the pink card: make Wingman the assistant (while it isn't)
     private val heroHelp: Button
     private val heroUnhide: Button
     private val accessCard: LinearLayout
@@ -102,6 +103,9 @@ class HomePage(private val a: HomeActivity) {
         hero.addView(heroSteps, hero.lp(16))
         heroCaution = Design.body(a, Perms.bubbleCaution.orEmpty(), Design.T_SMALL).also { hero.addView(it, hero.lp(12)) }
         heroFix = Design.primaryButton(a, "") {}.also { hero.addView(it, hero.lp(20)) }
+        heroAssist = Design.onPinkButton(a, "Let Wingman read the chat") {
+            a.openAssistantSettings()
+        }.also { hero.addView(it, hero.lp(20)) }
         heroOpen = Design.onPinkButton(a, "Open WhatsApp") {
             val i = a.packageManager.getLaunchIntentForPackage("com.whatsapp")
                 ?: a.packageManager.getLaunchIntentForPackage("com.whatsapp.w4b")
@@ -285,7 +289,8 @@ class HomePage(private val a: HomeActivity) {
         heroCaution.visibility = View.GONE
         heroUnhide.visibility = if (hiddenIn.isEmpty()) View.GONE else View.VISIBLE
         heroFix.visibility = if (working) View.GONE else View.VISIBLE
-        heroOpen.visibility = if (working) View.VISIBLE else View.GONE
+        heroOpen.visibility = View.GONE   // never shown: the owner doesn't want an "Open WhatsApp" button
+        heroAssist.visibility = View.GONE
         backdrop.stroke = if (working) null else Design.outline(a)
         backdrop.panel = if (working) Design.VIOLET else Design.surface(a)
         backdrop.bubble = if (working) Color.WHITE else Design.bg(a)
@@ -342,22 +347,25 @@ class HomePage(private val a: HomeActivity) {
         shortcutCard.visibility = if (on && Perms.shortcutOn(a)) View.VISIBLE else View.GONE
     }
 
-    /** The top card for the keyboard: set it up (turned on, chosen, Wingman as assistant), or "Wingman is on". */
+    /** The top card for the keyboard. Pink means "all set"; anything still missing (keyboard off, not chosen, or Wingman
+     *  not the assistant) gets the plain card with a pink button, so it reads as something to do. No "Open WhatsApp". */
     private fun renderKeyboardHero() {
         val on = Perms.keyboardOn(a)
         val chosen = Perms.keyboardDefault(a)
         val assistant = Perms.assistantOn(a)
         val working = on && chosen
+        val allSet = working && assistant
         heroHelp.visibility = View.GONE
         heroCaution.visibility = View.GONE
         heroUnhide.visibility = View.GONE
-        heroFix.visibility = if (working && assistant) View.GONE else View.VISIBLE
-        heroOpen.visibility = if (working) View.VISIBLE else View.GONE
-        backdrop.stroke = if (working) null else Design.outline(a)
-        backdrop.panel = if (working) Design.VIOLET else Design.surface(a)
-        backdrop.bubble = if (working) Color.WHITE else Design.bg(a)
-        heroTitle.setTextColor(if (working) Color.WHITE else Design.text(a))
-        heroBody.setTextColor(if (working) 0xFFFFE9F2.toInt() else Design.textDim(a))
+        heroOpen.visibility = View.GONE
+        heroAssist.visibility = View.GONE
+        heroFix.visibility = if (allSet) View.GONE else View.VISIBLE
+        backdrop.stroke = if (allSet) null else Design.outline(a)
+        backdrop.panel = if (allSet) Design.VIOLET else Design.surface(a)
+        backdrop.bubble = if (allSet) Color.WHITE else Design.bg(a)
+        heroTitle.setTextColor(if (allSet) Color.WHITE else Design.text(a))
+        heroBody.setTextColor(if (allSet) 0xFFFFE9F2.toInt() else Design.textDim(a))
         val setup = { a.startActivity(android.content.Intent(a, KeyboardSetupActivity::class.java)) }
         when {
             !working -> {
@@ -369,18 +377,23 @@ class HomePage(private val a: HomeActivity) {
                 setSteps(listOf("Turn on the Wingman keyboard", "Make it your keyboard", "Let Wingman read the chat (optional)"))
                 heroSteps.visibility = View.VISIBLE
             }
+            !assistant -> {
+                backdrop.blob = Design.tint(a); backdrop.spark = Design.outlineStrong(a)
+                heroTitle.text = "One more step"
+                heroBody.text = "The keyboard is on. Now let Wingman read the chat, so “Write with AI” knows what they said and you don't have to copy their message."
+                heroFix.text = "Let Wingman read the chat"
+                heroFix.setOnClickListener { a.openAssistantSettings() }
+                heroSteps.visibility = View.GONE
+            }
             else -> {
                 backdrop.blob = Design.AMBER; backdrop.spark = Design.VIOLET
                 heroTitle.text = "Wingman is on"
-                heroBody.text = "Tap “Write with AI” above the keys for 3 replies, or type a note like “say no politely” and tap Wingman. Tap a reply to type it in, then send." +
-                    (if (assistant) "" else "\n\nTip: make Wingman your digital assistant so it can read the chat by itself.")
-                heroFix.text = "Let Wingman read the chat"
-                heroFix.setOnClickListener { setup() }
+                heroBody.text = "In any chat, tap “Write with AI” above the keys for 3 replies, or type a note like “say no politely” and tap Wingman. Tap a reply to put it in, then send."
                 heroSteps.visibility = View.GONE
             }
         }
         hero.setPadding(a.dp(24), a.dp(24), a.dp(24), a.dp(24))
-        backdrop.live = working
+        backdrop.live = allSet
         backdrop.invalidateSelf()
         shortcutCard.visibility = View.GONE
     }

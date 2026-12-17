@@ -32,10 +32,10 @@ class KeyboardSetupActivity : AppCompatActivity() {
         choose = g.row("2. Make it your keyboard", "Pick \"Wingman Keyboard\" in the list") {
             getSystemService(InputMethodManager::class.java).showInputMethodPicker()
         }
-        assist = g.row("3. Let it read chats (recommended)", "Pick Wingman as your digital assistant. It looks at the chat only when you tap ✦. This replaces Google's assistant on long-press") {
-            WingmanAssistService.openSettings(this)
+        assist = g.row("3. Let it read chats (recommended)", "Tap “Default digital assistant app”, then choose Wingman. It looks at the chat only when you tap Write with AI. This replaces Google's assistant on long-press") {
+            openAssistantSettings()
         }
-        col.note("Without step 3, tap ✦ after copying their message, or type what they said.")
+        col.note("Without step 3, tap Write with AI after copying their message, or type what they said.")
 
         col.groupLabel("Privacy")
         col.note("What you type stays on this phone: word suggestions are made on the phone. Wingman sends the chat to write replies only when you tap ✦. Password, PIN and payment boxes get plain keys, with nothing read or sent.")

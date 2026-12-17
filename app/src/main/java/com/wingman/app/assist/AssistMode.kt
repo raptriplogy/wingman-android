@@ -80,10 +80,21 @@ class WingmanAssistService : VoiceInteractionService() {
             VoiceInteractionService.isActiveService(ctx, ComponentName(ctx, WingmanAssistService::class.java))
         }.getOrDefault(false)
 
-        /** Android's "Digital assistant app" screen, where the person picks Wingman. */
+        /** Android's "Digital assistant app" screen. Apps can't open the list where Wingman is picked (that needs a
+         *  system-only permission), so the screen opens one step before it, with Google shown in its top row, and people
+         *  didn't know to tap that row. A message over Settings says what to tap, shown twice so it stays ~7 seconds. */
         fun openSettings(ctx: Context) {
-            val tries = listOf(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS), Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS"), Intent(Settings.ACTION_SETTINGS))
-            for (i in tries) if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+            val tries = listOf(
+                Intent(Settings.ACTION_VOICE_INPUT_SETTINGS) to "Tap “Default digital assistant app” at the top, then choose Wingman",
+                Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS") to "Tap “Digital assistant app”, then choose Wingman",
+                Intent(Settings.ACTION_SETTINGS) to "Search Settings for “digital assistant”, then choose Wingman")
+            for ((i, hint) in tries) if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) {
+                val app = ctx.applicationContext
+                val main = android.os.Handler(android.os.Looper.getMainLooper())
+                main.postDelayed({ android.widget.Toast.makeText(app, hint, android.widget.Toast.LENGTH_LONG).show() }, 600)
+                main.postDelayed({ android.widget.Toast.makeText(app, hint, android.widget.Toast.LENGTH_LONG).show() }, 4200)
+                return
+            }
         }
     }
 }
