@@ -1,5 +1,6 @@
 package com.wingman.app.assist
 
+import com.wingman.app.ui.openAssistantSettings
 import android.app.Service
 import android.content.Intent
 import android.os.Bundle
@@ -52,12 +53,22 @@ class ReplyBridgeService : Service() {
                     putBoolean("signedIn", Voxtale.signedIn())
                     putString("update", com.wingman.app.core.Updater.keyboardState(this@ReplyBridgeService, scope))
                 })
-                SETUP -> { WingmanAssistService.openSettings(this@ReplyBridgeService); answer(Bundle()) }
-                OPEN -> if (data.getString("screen") == "update") {
-                    // the keyboard's update pill: Home opens the update (Play's own flow, or the required screen)
-                    runCatching { startActivity(Intent(this@ReplyBridgeService, com.wingman.app.ui.HomeActivity::class.java)
-                        .putExtra(com.wingman.app.core.Updater.EXTRA_SHOW_UPDATE, true)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)) }
+                // the keyboard's "Set up" / "Tired of copying?": the guide to the two taps in Settings, which checks on return
+                SETUP -> { runCatching { openAssistantSettings() }; answer(Bundle()) }
+                OPEN -> if (data.getString("screen") == "signin") {
+                    // the panel's "out of free replies": Google's account sheet over the chat (no app screen)
+                    runCatching { com.wingman.app.ui.QuickActivity.signIn(this@ReplyBridgeService) }
+                    answer(Bundle())
+                } else if (data.getString("screen") == "buy") {
+                    // the panel's "Recharge": the packs and Google Play's payment sheet over the chat
+                    runCatching { com.wingman.app.ui.QuickActivity.recharge(this@ReplyBridgeService) }
+                    answer(Bundle())
+                } else if (data.getString("screen") == "update") {
+                    // the keyboard's update pill, without opening the app: "Restart" installs a downloaded update; otherwise
+                    // Play's update runs over the chat (the website copy goes to the app's own update screen)
+                    if (com.wingman.app.core.Updater.keyboardState(this@ReplyBridgeService, scope) == "ready")
+                        com.wingman.app.core.Updater.finishFromKeyboard(this@ReplyBridgeService)
+                    else runCatching { com.wingman.app.ui.QuickActivity.update(this@ReplyBridgeService) }
                     answer(Bundle())
                 } else {
                     val screen = if (data.getString("screen") == "rewards") com.wingman.app.ui.RewardsActivity::class.java
@@ -145,6 +156,8 @@ class ReplyBridgeService : Service() {
 
     /** Out of replies: the keyboard offers Recharge and, when the server has it, inviting friends. */
     private fun limitInfo(e: AiException, out: Bundle) {
+        // a guest out of free replies (the server's sign-in wall): the panel offers Google sign-in and the replies it gives
+        if (e is com.wingman.app.core.NeedSignIn) { out.putString("need", "signin"); out.putInt("welcome", Prefs.welcomeReplies); return }
         if (e !is com.wingman.app.core.LimitHit) return
         out.putString("need", "limit")
         out.putBoolean("rewards", Prefs.rewardsOn && Voxtale.signedIn())

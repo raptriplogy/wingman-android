@@ -308,17 +308,27 @@ fun Context.pickOne(title: String, options: List<String>, selected: Int, onPick:
         .show()
 }
 
-/** Before Android's "Digital assistant app" screen: what to tap there. Apps can't open the list where Wingman is picked,
- *  so Settings opens one step before it, and people didn't know to tap the top row (it says Google). A message over
- *  Settings isn't reliable (Android hides it when Wingman's notifications are off), so it's said here first. */
+/** Before Android's "Digital assistant app" screen: a guide to the two taps there, which checks it worked on return. */
 fun Context.openAssistantSettings() {
-    MaterialAlertDialogBuilder(this)
-        .setTitle("Make Wingman your assistant")
-        .setMessage("On the next screen:\n\n1.  Tap “Default digital assistant app” at the top (it says Google)\n2.  Choose Wingman\n3.  Tap OK if your phone asks\n\nThen come back here.")
-        .setPositiveButton("Open settings") { _, _ -> com.wingman.app.assist.WingmanAssistService.openSettings(this) }
-        .setNegativeButton("Not now", null)
-        .show()
+    startActivity(android.content.Intent(this, AssistantGuideActivity::class.java)
+        .apply { if (this@openAssistantSettings !is android.app.Activity) addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) })
 }
+
+/** "Continue with Google", in Google's own button style: white (dark: near-black), the four-colour G, dark text. */
+fun Context.googleButton(text: String = "Continue with Google", onClick: () -> Unit) =
+    com.google.android.material.button.MaterialButton(this).apply {
+        this.text = text; isAllCaps = false; textSize = Design.T_BODY; typeface = Design.font(600); letterSpacing = 0f
+        cornerRadius = dp(Design.shapes().button); minHeight = dp(Design.shapes().buttonH); minimumHeight = dp(Design.shapes().buttonH); insetTop = 0; insetBottom = 0
+        stateListAnimator = null; elevation = 0f
+        backgroundTintList = android.content.res.ColorStateList.valueOf(if (Design.isDark(context)) 0xFF131314.toInt() else 0xFFFFFFFF.toInt())
+        setTextColor(if (Design.isDark(context)) 0xFFE3E3E3.toInt() else 0xFF1F1F1F.toInt())
+        strokeColor = android.content.res.ColorStateList.valueOf(if (Design.isDark(context)) 0xFF8E918F.toInt() else 0xFF747775.toInt())
+        strokeWidth = dp(1)
+        icon = androidx.core.content.ContextCompat.getDrawable(context, com.wingman.app.R.drawable.ic_google)
+        iconTint = null; iconSize = dp(20); iconPadding = dp(12)
+        iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
+        setOnClickListener { onClick() }
+    }
 
 fun Context.pickMany(title: String, options: List<String>, checked: BooleanArray, onDone: (BooleanArray) -> Unit) {
     val state = checked.copyOf()

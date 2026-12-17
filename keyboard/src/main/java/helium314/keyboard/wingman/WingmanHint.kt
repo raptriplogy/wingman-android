@@ -56,22 +56,24 @@ object WingmanHint {
         }
         return LinearLayout(c).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            if (update == "available") {
-                // an optional update: a quiet pill on the left, marigold dot (the brand's second colour) + the words
+            if (update == "available" || update == "downloading" || update == "ready") {
+                // an update: a quiet pill on the left, marigold dot (the brand's second colour) + the words. "downloading"
+                // (Play is fetching it in the background) can't be tapped; "ready" restarts Wingman to install it
+                val words = when (update) { "downloading" -> "Updating Wingman…"; "ready" -> "Update ready · Restart"; else -> "Update available" }
                 addView(LinearLayout(c).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(12), 0, dp(14), 0)
                     background = RippleDrawable(ColorStateList.valueOf(alpha(0x33)), GradientDrawable().apply {
                         cornerRadius = dp(17).toFloat(); setColor(alpha(0x0F)); setStroke(dp(1), alpha(0x40))
                     }, null)
-                    isClickable = true; isFocusable = true
-                    contentDescription = "Wingman update available"
-                    setOnClickListener { onUpdate() }
+                    isClickable = update != "downloading"; isFocusable = isClickable
+                    contentDescription = words
+                    if (update != "downloading") setOnClickListener { onUpdate() }
                     addView(View(c).apply {
                         background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(MARIGOLD) }
                     }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { rightMargin = dp(8) })
                     addView(TextView(c).apply {
-                        text = "Update available"; textSize = 13f; setTextColor(ink); maxLines = 1
+                        text = words; textSize = 13f; setTextColor(ink); maxLines = 1
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     })
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { leftMargin = dp(6) })

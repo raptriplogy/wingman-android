@@ -32,6 +32,7 @@ class HomePage(private val a: HomeActivity) {
     // status card
     private val backdrop = HeroBackdrop(a)
     private val hero: LinearLayout
+    private val heroPill: TextView      // "Step 1 of 2" / "1 step left", above the title while something is left
     private val heroTitle: TextView
     private val heroBody: TextView
     private val heroSteps: LinearLayout
@@ -39,6 +40,8 @@ class HomePage(private val a: HomeActivity) {
     private val heroFix: Button          // pink, on the white card: turn it on / open the setting
     private val heroOpen: Button         // white, on the pink card: open WhatsApp
     private val heroAssist: Button       // white, on the pink card: make Wingman the assistant (while it isn't)
+    private val heroLater: Button        // "Not now" on the read-the-chat step
+    private val assistRow: LinearLayout  // after "Not now": a quiet row under the card, one tap back to the step
     private val heroHelp: Button
     private val heroUnhide: Button
     private val accessCard: LinearLayout
@@ -55,6 +58,7 @@ class HomePage(private val a: HomeActivity) {
     private val meterFill: View
     private val meterRest: View
     private val repliesNote: TextView
+    private val welcomeRow: LinearLayout // a guest's "+50  Get 50 more replies, free"
     private val signInMain: Button
     private val signInSoft: Button
     private val retry: Button
@@ -97,6 +101,9 @@ class HomePage(private val a: HomeActivity) {
             setPadding(0, 0, a.dp(100), 0)
         }
         hero.addView(head, hero.lp())
+        heroPill = Design.pill(a, "", Design.AMBER).also {
+            head.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = a.dp(10) })
+        }
         heroTitle = Design.title(a, "", 26f).also { head.addView(it, head.lp()) }
         heroBody = Design.body(a, "", Design.T_BODY).also { head.addView(it, head.lp(8)) }
         heroSteps = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
@@ -106,6 +113,9 @@ class HomePage(private val a: HomeActivity) {
         heroAssist = Design.onPinkButton(a, "Let Wingman read the chat") {
             a.openAssistantSettings()
         }.also { hero.addView(it, hero.lp(20)) }
+        heroLater = Design.ghostButton(a, "Not now") {
+            Prefs.assistLaterUntil = System.currentTimeMillis() + 7 * 24 * 3600_000L; refresh()
+        }.also { hero.addView(it, hero.lp(4)) }
         heroOpen = Design.onPinkButton(a, "Open WhatsApp") {
             val i = a.packageManager.getLaunchIntentForPackage("com.whatsapp")
                 ?: a.packageManager.getLaunchIntentForPackage("com.whatsapp.w4b")
@@ -119,6 +129,20 @@ class HomePage(private val a: HomeActivity) {
         heroUnhide = Design.ghostButton(a, "Show it there again") {
             BubbleNotice.showEverywhere(a); a.toast("The bubble is back"); a.refresh()
         }.also { hero.addView(it, hero.lp(4)) }
+
+        // After "Not now" on the read-the-chat step: one quiet line under the card, so the way back stays in reach.
+        assistRow = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = Design.pressable(a, Design.rounded(Design.warnBg(a), a.dp(Design.shapes().card).toFloat()), a.dp(Design.shapes().card).toFloat())
+            setPadding(a.dp(20), a.dp(14), a.dp(16), a.dp(14))
+            isClickable = true
+            setOnClickListener { a.openAssistantSettings() }
+            addView(Design.body(a, "Copying messages each time? Let Wingman read the chat", Design.T_SMALL).apply { setTextColor(Design.text(a)) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(TextView(a).apply { text = "›"; textSize = 22f; setTextColor(Design.textDim(a)) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dp(8) })
+        }
+        c.addView(assistRow, c.lp(10))
 
         // Wingman set as an accessibility shortcut: one tap on that icon switches it off.
         shortcutCard = c.notice(
@@ -176,8 +200,10 @@ class HomePage(private val a: HomeActivity) {
         meter.addView(meterFill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0f))
         meter.addView(meterRest, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         repliesNote = Design.body(a, "", 15f)
-        signInMain = Design.primaryButton(a, "Sign in with email (free)") { a.openSignIn() }
-        signInSoft = Design.tonalButton(a, "Sign in with email (free)") { a.openSignIn() }
+        // Sign in with Google first (one tap, the phone's own account); the sign-in screen keeps email as the other way.
+        val google = { a.startActivity(Intent(a, SignInActivity::class.java).putExtra(SignInActivity.EXTRA_GOOGLE, true)) }
+        signInMain = a.googleButton { google() }
+        signInSoft = a.googleButton { google() }
         retry = Design.tonalButton(a, "Try again") { a.refreshPlan(announce = true) }
         moreReplies = Design.tonalButton(a, "Get more replies") { a.openPlans() }
         val buttons = listOf(signInMain, signInSoft, retry, moreReplies)
@@ -188,6 +214,21 @@ class HomePage(private val a: HomeActivity) {
         r.addView(repliesBig, r.lp(8))
         r.addView(meter, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(8)).apply { topMargin = a.dp(16) })
         r.addView(repliesNote, r.lp(12))
+        welcomeRow = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, a.dp(16), 0, 0)
+            addView(TextView(a).apply {
+                tag = "badge"; textSize = Design.T_SMALL; typeface = Design.font(700); gravity = Gravity.CENTER
+                setTextColor(Design.VIOLET_DEEP); fontFeatureSettings = "tnum"
+                background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Design.AMBER) }
+            }, LinearLayout.LayoutParams(a.dp(44), a.dp(44)).apply { marginEnd = a.dp(14) })
+            addView(LinearLayout(a).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(a).apply { tag = "title"; textSize = Design.T_BODY; typeface = Design.font(600); setTextColor(Design.text(a)) })
+                addView(Design.body(a, "Sign in with Google. Takes a few seconds.", Design.T_SMALL))
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        r.addView(welcomeRow, r.lp(0))
         buttons.forEach { r.addView(it, r.lp(16)) }
 
         // ------------------------------------------------------------ 4. the extras, one tap away
@@ -291,6 +332,7 @@ class HomePage(private val a: HomeActivity) {
         heroFix.visibility = if (working) View.GONE else View.VISIBLE
         heroOpen.visibility = View.GONE   // never shown: the owner doesn't want an "Open WhatsApp" button
         heroAssist.visibility = View.GONE
+        heroPill.visibility = View.GONE; heroLater.visibility = View.GONE; assistRow.visibility = View.GONE
         backdrop.stroke = if (working) null else Design.outline(a)
         backdrop.panel = if (working) Design.VIOLET else Design.surface(a)
         backdrop.bubble = if (working) Color.WHITE else Design.bg(a)
@@ -347,53 +389,59 @@ class HomePage(private val a: HomeActivity) {
         shortcutCard.visibility = if (on && Perms.shortcutOn(a)) View.VISIBLE else View.GONE
     }
 
-    /** The top card for the keyboard. Pink means "all set"; anything still missing (keyboard off, not chosen, or Wingman
-     *  not the assistant) gets the plain card with a pink button, so it reads as something to do. No "Open WhatsApp". */
+    /** The top card for the keyboard, one step and one button at a time. Pink means all set (and is short, so the replies
+     *  card shows without scrolling); marigold means the keyboard still needs setting up; plain with a pink edge means it
+     *  works but Wingman can't read the chat yet. No "Open WhatsApp". */
     private fun renderKeyboardHero() {
         val on = Perms.keyboardOn(a)
         val chosen = Perms.keyboardDefault(a)
         val assistant = Perms.assistantOn(a)
         val working = on && chosen
-        val allSet = working && assistant
-        heroHelp.visibility = View.GONE
-        heroCaution.visibility = View.GONE
-        heroUnhide.visibility = View.GONE
-        heroOpen.visibility = View.GONE
-        heroAssist.visibility = View.GONE
-        heroFix.visibility = if (allSet) View.GONE else View.VISIBLE
-        backdrop.stroke = if (allSet) null else Design.outline(a)
-        backdrop.panel = if (allSet) Design.VIOLET else Design.surface(a)
-        backdrop.bubble = if (allSet) Color.WHITE else Design.bg(a)
-        heroTitle.setTextColor(if (allSet) Color.WHITE else Design.text(a))
-        heroBody.setTextColor(if (allSet) 0xFFFFE9F2.toInt() else Design.textDim(a))
-        val setup = { a.startActivity(android.content.Intent(a, KeyboardSetupActivity::class.java)) }
+        val later = !assistant && System.currentTimeMillis() < Prefs.assistLaterUntil
+        val pink = working && (assistant || later)
+        listOf(heroHelp, heroCaution, heroUnhide, heroOpen, heroAssist).forEach { it.visibility = View.GONE }
+        heroSteps.visibility = View.GONE
+        heroFix.visibility = if (pink) View.GONE else View.VISIBLE
+        heroLater.visibility = if (working && !pink) View.VISIBLE else View.GONE
+        heroPill.visibility = if (pink) View.GONE else View.VISIBLE
+        assistRow.visibility = if (working && later) View.VISIBLE else View.GONE
+        heroTitle.setTextColor(if (pink) Color.WHITE else Design.text(a))
+        heroBody.setTextColor(if (pink) 0xFFFFE9F2.toInt() else Design.textDim(a))
         when {
             !working -> {
-                backdrop.blob = Design.tint(a); backdrop.spark = Design.outlineStrong(a)
-                heroTitle.text = "Set up the Wingman keyboard"
-                heroBody.text = "Type with Wingman and tap “Write with AI” above the keys for 3 replies to any chat. No accessibility needed, so GPay and bank apps keep working."
-                heroFix.text = "Set up keyboard"
-                heroFix.setOnClickListener { setup() }
-                setSteps(listOf("Turn on the Wingman keyboard", "Make it your keyboard", "Let Wingman read the chat (optional)"))
-                heroSteps.visibility = View.VISIBLE
+                backdrop.panel = Design.warnBg(a); backdrop.stroke = Design.AMBER; backdrop.bubble = Design.bg(a)
+                backdrop.blob = (Design.AMBER and 0x00FFFFFF) or 0x33000000; backdrop.spark = Design.AMBER
+                heroPill.text = if (on) "Step 2 of 2" else "Step 1 of 2"
+                heroTitle.text = if (on) "Pick Wingman as your keyboard" else "Turn on the Wingman keyboard"
+                heroBody.text = if (on) "It's on, but your phone is still using another keyboard."
+                                else "Wingman lives in your keyboard. It takes about 30 seconds."
+                heroFix.text = if (on) "Choose Wingman" else "Turn on keyboard"
+                heroFix.setOnClickListener {
+                    if (on) a.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()
+                    else {
+                        a.toast("Switch on “Wingman”, then come back")
+                        runCatching { a.startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+                    }
+                }
             }
-            !assistant -> {
+            !pink -> {
+                backdrop.panel = Design.surface(a); backdrop.stroke = Design.accent(a); backdrop.bubble = Design.bg(a)
                 backdrop.blob = Design.tint(a); backdrop.spark = Design.outlineStrong(a)
-                heroTitle.text = "One more step"
-                heroBody.text = "The keyboard is on. Now let Wingman read the chat, so “Write with AI” knows what they said and you don't have to copy their message."
+                heroPill.text = "1 step left"
+                heroTitle.text = "Wingman is on. One step left"
+                heroBody.text = "Right now you copy their message first. Let Wingman read the chat, then just tap Write with AI."
                 heroFix.text = "Let Wingman read the chat"
                 heroFix.setOnClickListener { a.openAssistantSettings() }
-                heroSteps.visibility = View.GONE
             }
             else -> {
+                backdrop.panel = Design.VIOLET; backdrop.stroke = null; backdrop.bubble = Color.WHITE
                 backdrop.blob = Design.AMBER; backdrop.spark = Design.VIOLET
                 heroTitle.text = "Wingman is on"
-                heroBody.text = "In any chat, tap “Write with AI” above the keys for 3 replies, or type a note like “say no politely” and tap Wingman. Tap a reply to put it in, then send."
-                heroSteps.visibility = View.GONE
+                heroBody.text = "In any chat, tap Write with AI above the keys."
             }
         }
-        hero.setPadding(a.dp(24), a.dp(24), a.dp(24), a.dp(24))
-        backdrop.live = allSet
+        hero.setPadding(a.dp(24), a.dp(24), a.dp(24), a.dp(if (pink) 24 else 16))
+        backdrop.live = pink
         backdrop.invalidateSelf()
         shortcutCard.visibility = View.GONE
     }
@@ -461,8 +509,8 @@ class HomePage(private val a: HomeActivity) {
         repliesNote.text = when {
             !known && a.planChecking -> ""
             !known -> "Check your internet, then try again."
-            guest && left > 0 -> "Free to try. Sign in (free) for more free replies."
-            guest -> "You've used your free tries. Sign in with your email to keep going, it's free."
+            guest && left > 0 -> "Free to try, no account needed."
+            guest -> "You've used your free replies." + (if (Prefs.welcomeReplies > 0) " Sign in to get ${Prefs.welcomeReplies} more, free." else " Sign in to keep going, it's free.")
             Prefs.balance > 0 -> "${Prefs.balance} recharged" + (if (Prefs.freeLeft > 0) " + ${Prefs.freeLeft} free today" else "") +
                 (if (Prefs.balance <= Prefs.auto().optInt("threshold", 50) && !Prefs.auto().optBoolean("enabled")) ". Running low." else "")
             Prefs.freeLeft > 0 -> "${Prefs.freeLeft} free today. Recharge for more."
@@ -472,6 +520,11 @@ class HomePage(private val a: HomeActivity) {
 
         // One button: sign in (loud once the free tries are used up), try again when offline, or the way to the plans.
         val outOfTries = guest && left == 0
+        welcomeRow.visibility = if (!signedIn && guest && known && left > 0) View.VISIBLE else View.GONE
+        (welcomeRow.findViewWithTag<TextView>("badge")).text = if (Prefs.welcomeReplies > 0) "+${Prefs.welcomeReplies}" else "+"
+        (welcomeRow.findViewWithTag<TextView>("title")).text =
+            if (Prefs.welcomeReplies > 0) "Get ${Prefs.welcomeReplies} more replies, free" else "Get more replies, free"
+        repliesBig.setTextColor(if (outOfTries) Design.dangerText(a) else Design.text(a))
         signInMain.visibility = if (!signedIn && outOfTries) View.VISIBLE else View.GONE
         signInSoft.visibility = if (!signedIn && known && !outOfTries) View.VISIBLE else View.GONE
         retry.visibility = if (!known && !a.planChecking) View.VISIBLE else View.GONE

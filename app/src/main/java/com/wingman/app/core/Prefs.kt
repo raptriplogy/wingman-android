@@ -33,6 +33,10 @@ object Prefs {
     var planLeft: Int get() = i("planLeft", -1); set(v) = pi("planLeft", v)
     var planLimit: Int get() = i("planLimit", 0); set(v) = pi("planLimit", v)
     var planAway: Boolean get() = b("planAway", false); set(v) = pb("planAway", v)
+    /** Replies a new account gets on signing in (the server's welcome replies); 0 until the server has said. */
+    var welcomeReplies: Int get() = i("welcomeReplies", 0); set(v) = pi("welcomeReplies", v)
+    /** Home's "Not now" on the read-the-chat step: hidden until then. */
+    var assistLaterUntil: Long get() = sp.getLong("assistLaterUntil", 0L); set(v) = sp.edit().putLong("assistLaterUntil", v).apply()
     var planProUntil: Long get() = sp.getLong("planProUntil", 0L); set(v) = sp.edit().putLong("planProUntil", v).apply()
     // ---- the recharge balance (/wingman/me): replies bought, today's free ones, auto-recharge, the 18+ answer
     var balance: Int get() = i("balance", 0); set(v) = pi("balance", v)

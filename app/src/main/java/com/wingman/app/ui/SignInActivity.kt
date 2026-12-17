@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
  * itself once signed in.
  */
 class SignInActivity : AppCompatActivity() {
+    companion object { const val EXTRA_GOOGLE = "google" }
 
     private lateinit var stepEmail: LinearLayout
     private lateinit var stepCode: LinearLayout
@@ -40,6 +41,8 @@ class SignInActivity : AppCompatActivity() {
         val col = column()
         setScrollContent(col, back = true)
         col.h1("Sign in")
+        // Home's "Continue with Google" lands here and opens Google's account sheet straight away; email stays below.
+        if (intent.getBooleanExtra(EXTRA_GOOGLE, false) && savedInstanceState == null) col.post { google() }
         col.body("It's free, and you get more free replies. One tap with Google, or we email you a code.")
 
         // ------------------------------------------------------------ 1. Google, or the email
@@ -129,20 +132,7 @@ class SignInActivity : AppCompatActivity() {
         }
     }
 
-    /** "Continue with Google", in Google's own button style: white, the four-colour G, dark text. */
-    private fun googleButton() = com.google.android.material.button.MaterialButton(this).apply {
-        text = "Continue with Google"; isAllCaps = false; textSize = Design.T_BODY; typeface = Design.font(600); letterSpacing = 0f
-        cornerRadius = dp(Design.shapes().button); minHeight = dp(Design.shapes().buttonH); minimumHeight = dp(Design.shapes().buttonH); insetTop = 0; insetBottom = 0
-        stateListAnimator = null; elevation = 0f
-        backgroundTintList = android.content.res.ColorStateList.valueOf(if (Design.isDark(context)) 0xFF131314.toInt() else 0xFFFFFFFF.toInt())
-        setTextColor(if (Design.isDark(context)) 0xFFE3E3E3.toInt() else 0xFF1F1F1F.toInt())
-        strokeColor = android.content.res.ColorStateList.valueOf(if (Design.isDark(context)) 0xFF8E918F.toInt() else 0xFF747775.toInt())
-        strokeWidth = dp(1)
-        icon = androidx.core.content.ContextCompat.getDrawable(context, com.wingman.app.R.drawable.ic_google)
-        iconTint = null; iconSize = dp(20); iconPadding = dp(12)
-        iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
-        setOnClickListener { google() }
-    }
+    private fun googleButton() = googleButton { google() }
 
     /** A hairline with "or use your email" in the middle. */
     private fun orLine() = LinearLayout(this).apply {

@@ -121,6 +121,7 @@ object Voxtale {
             Prefs.planName = "guest"
             Prefs.planLeft = o.optInt("left", 0)
             Prefs.planLimit = o.optInt("limit", 0)
+            if (o.has("welcome")) Prefs.welcomeReplies = o.optInt("welcome", 0)
             Prefs.planAway = false
         }
         return Prefs.wingmanGuest
@@ -141,6 +142,7 @@ object Voxtale {
         Prefs.planName = o.optString("plan")
         Prefs.planLeft = o.optInt("left", 0)
         Prefs.planLimit = o.optInt("limit", 0)
+        if (o.has("welcome")) Prefs.welcomeReplies = o.optInt("welcome", 0)
         Prefs.planAway = o.optBoolean("away", false)
         Prefs.planProUntil = if (o.isNull("pro_until")) 0L else (o.optDouble("pro_until", 0.0) * 1000).toLong()
         Prefs.subSource = if (o.isNull("sub_source")) "" else o.optString("sub_source")

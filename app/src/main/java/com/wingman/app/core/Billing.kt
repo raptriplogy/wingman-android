@@ -57,6 +57,8 @@ object Billing : PurchasesUpdatedListener {
 
     /** Called after a purchase changed the plan (the screen refreshes) or failed (the message to show). */
     var onResult: ((ok: Boolean, message: String) -> Unit)? = null
+    /** Play's payment sheet was closed without paying (the keyboard's quick recharge closes then). */
+    var onCancel: (() -> Unit)? = null
     /** The buyer picked Razorpay on Play's choice screen: open Razorpay for [plan] with Google's [token]. */
     var onAlternative: ((plan: String, token: String) -> Unit)? = null
 
@@ -167,7 +169,7 @@ object Billing : PurchasesUpdatedListener {
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
         when (result.responseCode) {
             BillingClient.BillingResponseCode.OK -> purchases?.forEach { p -> scope.launch { send(p, announce = true) } }
-            BillingClient.BillingResponseCode.USER_CANCELED -> {}
+            BillingClient.BillingResponseCode.USER_CANCELED -> onCancel?.invoke()
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> onResult?.invoke(false, "You already have this plan. Pull down to refresh.")
             else -> onResult?.invoke(false, "Google Play couldn't finish the payment (${result.debugMessage.ifBlank { "code ${result.responseCode}" }}).")
         }

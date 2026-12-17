@@ -117,6 +117,7 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
             }
         }
         Billing.onAlternative = { plan, token -> runOnUiThread { razorpay(plan, token) } }
+        Billing.onCancel = null
         if (fromPlay) lifecycleScope.launch {
             if (Billing.load(this@PlansActivity)) {
                 plans.forEach { p -> Billing.price(p.id)?.let { p.shown = it; priceViews[p.id]?.text = it } }

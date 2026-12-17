@@ -19,6 +19,13 @@ import com.wingman.app.core.Voxtale
 import com.wingman.app.style.StyleActivity
 import kotlinx.coroutines.launch
 
+/** The value of a status row in Settings: green when it's set, marigold when something is left to do. */
+private fun statusDot(r: Row, ok: Boolean) {
+    val v = r.view.getChildAt(r.view.childCount - 1).takeIf { it is android.widget.TextView } as? android.widget.TextView
+        ?: (0 until r.view.childCount).map { r.view.getChildAt(it) }.filterIsInstance<android.widget.TextView>().lastOrNull() ?: return
+    v.setTextColor(if (ok) Design.goodText(v.context) else 0xFFB37D00.toInt())
+}
+
 /** The Settings tab: plain rows in groups. A row shows its current value and opens a small picker or text box. */
 class SettingsPage(private val a: HomeActivity) {
 
@@ -40,16 +47,30 @@ class SettingsPage(private val a: HomeActivity) {
     private val bubbleSwitch: com.google.android.material.materialswitch.MaterialSwitch
     private val hiddenIn: Row
     private val kbLanguages: Row
+    private val kbStatus: Row
+    private val chatStatus: Row
 
     init {
         val c = content
         c.h1("Settings")
 
-        // ------------------------------------------------------------ account
-        c.groupLabel("Account").let { (it.layoutParams as LinearLayout.LayoutParams).topMargin = a.dp(20) }
+        // ------------------------------------------------------------ is it set up? (fix it from here too)
+        c.groupLabel("Wingman").let { (it.layoutParams as LinearLayout.LayoutParams).topMargin = a.dp(20) }
         var g = c.group()
+        kbStatus = g.row("Keyboard") {
+            if (!Perms.keyboardOn(a)) runCatching { a.startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+            else if (!Perms.keyboardDefault(a)) a.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()
+            else a.startActivity(Intent(a, KeyboardSetupActivity::class.java))
+        }
+        chatStatus = g.row("Reads the chat") { a.openAssistantSettings() }
+
+        // ------------------------------------------------------------ account
+        c.groupLabel("Account")
+        g = c.group()
         account = g.row("")
-        signIn = g.row("Sign in with email (free)", color = Design.pinkText(a)) { a.openSignIn() }
+        signIn = g.row("Sign in with Google (free)", color = Design.pinkText(a)) {
+            a.startActivity(Intent(a, SignInActivity::class.java).putExtra(SignInActivity.EXTRA_GOOGLE, true))
+        }
         plan = g.row("Recharge") { a.openPlans("settings") }
         g.row("Refresh my account", chevron = false) { a.refreshPlan(announce = true) }
 
@@ -152,6 +173,12 @@ class SettingsPage(private val a: HomeActivity) {
     }
 
     fun refresh() {
+        val kbOn = Perms.keyboardOn(a); val kbChosen = Perms.keyboardDefault(a); val reads = Perms.assistantOn(a)
+        kbStatus.value = when { !kbOn -> "● Off"; !kbChosen -> "● Not chosen"; else -> "● On" }
+        kbStatus.subtitle = when { !kbOn -> "Tap to switch it on"; !kbChosen -> "Tap to pick Wingman"; else -> null }
+        chatStatus.value = if (reads) "● On" else "● Off"
+        chatStatus.subtitle = if (reads) null else "Tap to fix, so you don't have to copy messages"
+        statusDot(kbStatus, kbOn && kbChosen); statusDot(chatStatus, reads)
         kbLanguages.subtitle = "English" + helium314.keyboard.wingman.WingmanLanguages.chosen(a)
             .sortedBy { helium314.keyboard.wingman.WingmanLanguages.ALL.indexOf(it) }
             .joinToString("") { ", " + it.replaceFirstChar(Char::uppercase) } +

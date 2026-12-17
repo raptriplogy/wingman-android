@@ -630,8 +630,15 @@ object Updater {
      *  old, or Play marks the update as required), "available" (an optional update is on Play or the website), or "".
      *  Answers from what is saved, and refreshes that in the background when it is older than 6 hours. */
     fun keyboardState(ctx: Context, scope: kotlinx.coroutines.CoroutineScope): String {
-        if (Prefs.updateRequired) return "required"
+        // an update already on its way (the keyboard shares Wingman's process, so this is live): say so, then "Restart"
+        when (_stage.value) {
+            is Stage.Ready -> return "ready"
+            is Stage.Starting, is Stage.Downloading, is Stage.Installing -> return "downloading"
+            else -> {}
+        }
         val sp = Prefs.raw()
+        if (sp.getBoolean("kbUpdateReady", false) && sp.getInt("kbUpdateCode", 0) > BuildConfig.VERSION_CODE) return "ready"
+        if (Prefs.updateRequired) return "required"
         if (System.currentTimeMillis() - sp.getLong("kbUpdateCheckedAt", 0L) > KEYBOARD_EVERY_MS)
             scope.launch { runCatching { refreshForKeyboard(ctx) } }
         if (sp.getInt("kbUpdateCode", 0) <= BuildConfig.VERSION_CODE) return ""
@@ -646,12 +653,61 @@ object Updater {
             val on = info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE ||
                 info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
             sp.edit().putInt("kbUpdateCode", if (on) info.availableVersionCode() else 0)
-                .putInt("kbUpdatePriority", if (on) info.updatePriority() else 0).apply()
+                .putInt("kbUpdatePriority", if (on) info.updatePriority() else 0)
+                .putBoolean("kbUpdateReady", info.installStatus() == InstallStatus.DOWNLOADED).apply()
         } else {
             val info = withContext(Dispatchers.IO) { fetchLatest() } ?: return
             val code = info.optInt("version_code")
             sp.edit().putInt("kbUpdateCode", if (code > BuildConfig.VERSION_CODE) code else 0).putInt("kbUpdatePriority", 0).apply()
         }
+    }
+
+    /**
+     * The keyboard's update pill, run from a see-through screen over the chat (ui/QuickActivity), so nobody has to open
+     * the app. A required update: Play's own full-screen update, which installs and reopens. An optional one: Play's small
+     * "Update?" dialog; a yes downloads in the background and the keyboard then says "Restart" ([finishFromKeyboard]).
+     * The website copy can't be updated from here (Android's installer needs the app): [done] gets false, open the app.
+     */
+    fun startFromKeyboard(activity: AppCompatActivity, done: (handled: Boolean) -> Unit) {
+        if (!play(activity)) { done(false); return }
+        val um = manager(activity)
+        watch(um)
+        activity.lifecycleScope.launch {
+            val info = playInfo(activity)
+            if (info == null) { toast(activity, "Couldn't reach Google Play. Try again later."); done(true); return@launch }
+            when {
+                info.installStatus() == InstallStatus.DOWNLOADED -> { finishFromKeyboard(activity); done(true) }
+                info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS ||
+                    (info.updatePriority() >= IMMEDIATE_PRIORITY && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) ||
+                    (Prefs.updateRequired && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) ->
+                    if (!startImmediate(um, activity, info)) { openStorePage(activity); done(true) }    // Play's screen answers the activity
+                info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE && info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) -> {
+                    _stage.value = Stage.Starting
+                    val answer = activity.activityResultRegistry.register(
+                        "wingman.update.keyboard", ActivityResultContracts.StartIntentSenderForResult()
+                    ) { r ->
+                        if (r.resultCode == android.app.Activity.RESULT_OK)
+                            toast(activity, "Updating in the background. The keyboard will say when it's ready.")
+                        else if (_stage.value is Stage.Starting) _stage.value = Stage.Idle
+                        done(true)
+                    }
+                    val ok = try { um.startUpdateFlowForResult(info, answer, AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build()) }
+                             catch (e: Exception) { false }
+                    if (!ok) { _stage.value = Stage.Idle; openStorePage(activity); done(true) }
+                    else if (um is com.google.android.play.core.appupdate.testing.FakeAppUpdateManager) {
+                        // the debug rehearsal: no Play dialog comes back, so it says yes and downloads here
+                        UpdaterDemo.accepted(um); answer.unregister(); done(true)
+                    }
+                }
+                else -> { openStorePage(activity); done(true) }
+            }
+        }
+    }
+
+    /** "Restart" in the keyboard: Play installs the downloaded update. Wingman (and its keyboard) restart in a moment. */
+    fun finishFromKeyboard(ctx: Context) {
+        Prefs.raw().edit().putBoolean("kbUpdateReady", false).apply()
+        restartToUpdate(ctx)
     }
 
     // ---------------------------------------------------------------- "Keep in background": the progress as a notification

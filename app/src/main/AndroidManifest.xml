@@ -126,6 +126,19 @@
             android:name=".ui.RewardsActivity"
             android:exported="false" />
 
+        <!-- Sign in or recharge from the keyboard: see-through, over the chat -->
+        <activity
+            android:name=".ui.QuickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Wingman.Sheet" />
+
+        <!-- Before Android's assistant settings: the two taps to make there, and a check on return -->
+        <activity
+            android:name=".ui.AssistantGuideActivity"
+            android:exported="false" />
+
         <activity
             android:name=".ui.SignInActivity"
             android:exported="false"

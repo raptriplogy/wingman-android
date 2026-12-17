@@ -54,6 +54,8 @@ class OnboardingActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         steps = buildSteps()
+        // the replies left and what signing in gives, for the last page (it's built when shown)
+        lifecycleScope.launch { runCatching { com.wingman.app.core.Voxtale.refreshPlan() } }
         index = (savedInstanceState?.getInt("i") ?: if (upgrade) 0 else Prefs.raw().getInt("obStep", 0)).coerceIn(0, steps.size - 1)
 
         val root = LinearLayout(this).apply {
@@ -117,11 +119,36 @@ class OnboardingActivity : AppCompatActivity() {
         val whatsNew = Step(
             "upgrade", GuideAnimView.Scene.KEYBOARD_DEMO,
             "Wingman is now a keyboard",
-            "No more floating bubble. Type with the Wingman keyboard and tap “Write with AI” above the keys in any chat for 3 replies. Typed something? Tap Wingman to polish it, or type a note like “say no politely” and it writes the message. " +
-                "We've switched off Wingman's accessibility access, so GPay, PhonePe and bank apps work without warnings. It takes a minute to set up.",
+            "No more floating bubble: tap “Write with AI” above the keys in any chat for 3 replies. GPay, PhonePe and bank apps work without warnings now. Takes a minute to set up.",
             "Set up the keyboard", { next() }
         )
         return listOf(whatsNew) + all.filter { it.id in setOf("keyboard", "default", "assistant", "done") }
+    }
+
+    /** The last page asks for the sign-in (most people never open the app again), with the replies it brings. Built
+     *  when it's shown, so the server's numbers (fetched in onCreate) are there by then: replies left, and what signing in
+     *  gives. Unknown numbers are left out rather than guessed. */
+    private fun doneStep(): Step {
+        val signedIn = com.wingman.app.core.Voxtale.signedIn()
+        val welcome = Prefs.welcomeReplies
+        val left = if (Prefs.planName == "guest") maxOf(Prefs.planLeft, 0) else -1
+        return Step(
+            "done", GuideAnimView.Scene.NOTE_DEMO,
+            "You're all set",
+            if (signedIn) "Tap “Write with AI” above the keys for 3 replies. Or type a note like “politely say no” and tap Wingman: it writes the message."
+            else "Tap “Write with AI” above the keys for 3 replies. " +
+                (if (welcome > 0) "Sign in now and get $welcome free replies." else "Sign in now for more free replies."),
+            if (signedIn) "Start using Wingman" else "Sign in with Google" + (if (welcome > 0) " (+$welcome free)" else ""), {
+                finishOnboarding()
+                if (!signedIn) startActivity(Intent(this@OnboardingActivity, SignInActivity::class.java).putExtra(SignInActivity.EXTRA_GOOGLE, true))
+            },
+            secondary = when {
+                signedIn -> null
+                left > 0 -> "Start with $left free ${if (left == 1) "reply" else "replies"}"
+                else -> "Maybe later"
+            },
+            onSecondary = { finishOnboarding() }
+        )
     }
 
     private fun allSteps(): List<Step> = buildList {
@@ -129,7 +156,7 @@ class OnboardingActivity : AppCompatActivity() {
         add(Step(
             "welcome", GuideAnimView.Scene.KEYBOARD_DEMO,
             "Never get stuck on a reply",
-            "Family, friends, work or a date: type with the Wingman keyboard and tap “Write with AI” above the keys. Wingman reads the mood and gives you 3 replies that sound like you, in ${if (india) "English, Hinglish, বাংলা and more" else "the language of the chat"}.",
+            "Tap “Write with AI” above the keys and get 3 replies that sound like you, in ${if (india) "English, Hinglish, বাংলা and more" else "the language of the chat"}.",
             "Get started", { next() }
         ))
         // 18 or older: its own question, two equal answers (it used to be a small tick at sign-in that people missed)
@@ -185,7 +212,7 @@ class OnboardingActivity : AppCompatActivity() {
         add(Step(
             "keyboard", GuideAnimView.Scene.KEYBOARD_ON,
             "Turn on the Wingman keyboard",
-            "Find \"Wingman\" in the list and switch it on. Android warns that a keyboard can see what you type: Wingman's typing never leaves your phone, and it needs no accessibility, so payment apps keep working.",
+            "Switch on \"Wingman\" in the list. Android's warning is standard for every keyboard: what you type stays on your phone.",
             "Open keyboard settings", { openSettings("keyboard", Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
             isDone = { Perms.keyboardOn(this@OnboardingActivity) }
         ))
@@ -202,18 +229,12 @@ class OnboardingActivity : AppCompatActivity() {
         add(Step(
             "assistant", GuideAnimView.Scene.ASSISTANT,
             "Let Wingman read the chat",
-            "On the next screen, tap “Default digital assistant app” at the top and choose Wingman. Then Wingman sees the chat on your screen, only when you tap it above the keys. This replaces Google's assistant on a long-press of the home or power button.",
+            "On the next screen, tap “Default digital assistant app” (it says Google), then choose Wingman. It reads the chat only when you tap Write with AI.",
             "Open assistant settings", { openedSettingsFor = "assistant"; com.wingman.app.assist.WingmanAssistService.openSettings(this@OnboardingActivity) },
             isDone = { Perms.assistantOn(this@OnboardingActivity) },
             secondary = "Skip: I'll copy their message instead", onSecondary = { next() }
         ))
-        add(Step(
-            "done", GuideAnimView.Scene.NOTE_DEMO,
-            "You're all set",
-            if (com.wingman.app.core.Voxtale.signedIn()) "Tap “Write with AI” above the keys for 3 replies. Or type a note like “politely say no, next Sunday” and tap Wingman: it writes the message. Tap a reply to type it in, then send."
-            else "Tap “Write with AI” above the keys for 3 replies. Or type a note like “politely say no, next Sunday” and tap Wingman: it writes the message. Your first 10 replies are free without signing in.",
-            "Start using Wingman", { finishOnboarding() }
-        ))
+        add(doneStep())
     }
 
     private fun openSettings(id: String, intent: Intent) {
@@ -248,7 +269,7 @@ class OnboardingActivity : AppCompatActivity() {
         openedSettingsFor = null
         Prefs.raw().edit().putInt("obStep", i).apply()
         renderDots()
-        val s = steps[i]
+        val s = steps[i].let { if (it.id == "done") doneStep() else it }
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

@@ -19,7 +19,8 @@ object WingmanUpdate {
     /** Asks the app again if the last answer is old; [changed] runs when the answer differs from what was shown. */
     fun refresh(ctx: Context, changed: () -> Unit) {
         val now = System.currentTimeMillis()
-        if (now - askedAt < ASK_EVERY_MS) return
+        // while Play downloads, ask more often, so "Restart" shows soon after it's in
+        if (now - askedAt < (if (state == "downloading") 20_000L else ASK_EVERY_MS)) return
         askedAt = now
         WingmanBridge.ask(ctx, WingmanBridge.STATUS, Bundle()) { b ->
             val s = b?.getString("update").orEmpty()
@@ -27,7 +28,13 @@ object WingmanUpdate {
         }
     }
 
-    /** Opens Wingman's update (Play's own update screen, or "Update required"). */
+    /** Opens Wingman's sign-in (Google's account sheet first): the panel's "out of free replies". */
+    fun signIn(ctx: Context) {
+        askedAt = 0L
+        WingmanBridge.ask(ctx, WingmanBridge.OPEN, Bundle().apply { putString("screen", "signin") }) {}
+    }
+
+    /** The update pill: Play's update over the chat, or "Restart" to install one already downloaded. */
     fun open(ctx: Context) {
         askedAt = 0L                       // ask again when the keyboard next shows: the update may be done by then
         WingmanBridge.ask(ctx, WingmanBridge.OPEN, Bundle().apply { putString("screen", "update") }) {}
