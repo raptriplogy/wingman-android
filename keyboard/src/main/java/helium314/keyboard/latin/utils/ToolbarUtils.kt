@@ -140,7 +140,7 @@ val defaultToolbarPref by lazy {
 
 // Wingman: ✦ is always pinned beside the suggestions
 val defaultPinnedToolbarPref = entries.filterNot { it == CLOSE_HISTORY }.joinToString(Separators.ENTRY) {
-    it.name + Separators.KV + (it == WINGMAN)
+    it.name + Separators.KV + (it == WINGMAN || it == VOICE)     // Wingman: the mic sits next to the Wingman key
 }
 
 val defaultClipboardToolbarPref by lazy {
