@@ -35,7 +35,7 @@ class AssistantGuideActivity : AppCompatActivity() {
         val col = column()
         setScrollContent(col, back = true)
         title = col.h1("Two taps on the next screen")
-        col.body("Android opens its assistant settings. Do this there:")
+        col.body("Android opens its assistant settings. At the top you'll see “Default digital assistant app” with Google under it. It doesn't look like a button, but tap it.")
         mock = AssistMockView(this)
         col.addView(mock, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(300)).apply { topMargin = dp(20) })
 
@@ -70,7 +70,7 @@ class AssistantGuideActivity : AppCompatActivity() {
         }
         if (WingmanAssistService.isAssistant(this)) done()
         else {
-            result.text = "Not set yet. Tap the top row first, the one that says Google, then choose Wingman."
+            result.text = "Not set yet. On that screen, tap the words “Default digital assistant app” (Google is written under them), then choose Wingman."
             result.setTextColor(Design.dangerText(this)); result.visibility = View.VISIBLE
             open.text = "Try again"
         }
@@ -143,24 +143,37 @@ class AssistMockView(ctx: Context) : View(ctx) {
         val x0 = frame.left + dp(20f)
         val pulse = (t * 4f) % 1f
         if (t < 0.5f) {
-            // page 1: Digital assistant app
+            // page 1: Digital assistant app, drawn like the real screen: the top row (Google) sits in the same card as the
+            // switches, with no arrow, so it doesn't look tappable. A finger taps it.
             text(c, "Digital assistant app", x0, frame.top + dp(40f), 20f, ink)
-            val row = RectF(frame.left + dp(12f), frame.top + dp(62f), frame.right - dp(12f), frame.top + dp(124f))
-            p.style = Paint.Style.FILL; p.color = card; c.drawRoundRect(row, dp(14f), dp(14f), p)
+            val box = RectF(frame.left + dp(12f), frame.top + dp(58f), frame.right - dp(12f), frame.top + dp(252f))
+            p.style = Paint.Style.FILL; p.color = card; c.drawRoundRect(box, dp(14f), dp(14f), p)
+            val row = RectF(box.left, box.top, box.right, box.top + dp(58f))
             p.color = 0xFF4285F4.toInt(); c.drawCircle(row.left + dp(26f), row.centerY(), dp(11f), p)
             text(c, "G", row.left + dp(21f), row.centerY() + dp(5f), 13f, 0xFFFFFFFF.toInt(), true)
             text(c, "Default digital assistant app", row.left + dp(48f), row.centerY() - dp(3f), 15f, ink)
             text(c, "Google", row.left + dp(48f), row.centerY() + dp(16f), 13f, dim)
+            listOf("Use text from screen" to true, "Use screenshot" to true, "Flash screen" to false).forEachIndexed { i, (label, on) ->
+                val y = row.bottom + dp(i * 45f)
+                p.style = Paint.Style.FILL; p.color = dim; p.alpha = 40; c.drawRect(box.left + dp(16f), y, box.right - dp(16f), y + dp(1f), p); p.alpha = 255
+                text(c, label, box.left + dp(16f), y + dp(27f), 14f, dim)
+                val tr = RectF(box.right - dp(58f), y + dp(14f), box.right - dp(20f), y + dp(32f))
+                p.color = if (on) 0xFF8AB4F8.toInt() else dim; p.alpha = if (on) 160 else 70; c.drawRoundRect(tr, dp(9f), dp(9f), p); p.alpha = 255
+                p.color = if (on) 0xFF1A73E8.toInt() else card
+                c.drawCircle(if (on) tr.right - dp(9f) else tr.left + dp(9f), tr.centerY(), dp(7f), p)
+            }
             ring(c, row, pulse)
             badge(c, "1", row.right - dp(4f), row.top)
-            for (i in 0 until 3) {
-                val y = frame.top + dp(150f + i * 44f)
-                p.style = Paint.Style.FILL; p.color = dim; p.alpha = 70
-                c.drawRoundRect(RectF(x0, y, x0 + dp(150f - i * 20f), y + dp(10f)), dp(5f), dp(5f), p)
-                c.drawRoundRect(RectF(frame.right - dp(58f), y - dp(4f), frame.right - dp(22f), y + dp(14f)), dp(9f), dp(9f), p)
-                p.alpha = 255
+            // the finger: comes in, taps the row (a ripple), and rests there
+            val fin = ((t - 0.06f) / 0.14f).coerceIn(0f, 1f)
+            if (fin > 0f) {
+                val fx = row.right - dp(44f); val fy = row.centerY() + dp(6f) + dp(70f) * (1f - fin)
+                val tap = ((t - 0.22f) / 0.12f).coerceIn(0f, 1f)
+                if (tap > 0f && tap < 1f) { p.style = Paint.Style.FILL; p.color = rani; p.alpha = (90 * (1f - tap)).toInt(); c.drawCircle(fx, fy, dp(10f + 26f * tap), p); p.alpha = 255 }
+                p.style = Paint.Style.FILL; p.color = 0x55000000; c.drawCircle(fx, fy, dp(15f), p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = dp(2f); p.color = 0xFFFFFFFF.toInt(); c.drawCircle(fx, fy, dp(15f), p)
             }
-            text(c, "Tap the top row (it says Google)", x0, frame.bottom - dp(20f), 14f, rani, true)
+            text(c, "Tap here, even though it looks like a title", x0, frame.bottom - dp(20f), 14f, rani, true)
         } else {
             // page 2: the list
             text(c, "Default digital assistant app", x0, frame.top + dp(40f), 18f, ink)
