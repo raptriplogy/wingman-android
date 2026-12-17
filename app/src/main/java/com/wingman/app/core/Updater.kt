@@ -622,6 +622,38 @@ object Updater {
         }
     }
 
+    // ---------------------------------------------------------------- for the keyboard's strip
+
+    private const val KEYBOARD_EVERY_MS = 6 * 3_600_000L     // the keyboard's check: at most every 6 hours
+
+    /** What the keyboard shows in its empty strip: "required" (Wingman must be updated: the server says this build is too
+     *  old, or Play marks the update as required), "available" (an optional update is on Play or the website), or "".
+     *  Answers from what is saved, and refreshes that in the background when it is older than 6 hours. */
+    fun keyboardState(ctx: Context, scope: kotlinx.coroutines.CoroutineScope): String {
+        if (Prefs.updateRequired) return "required"
+        val sp = Prefs.raw()
+        if (System.currentTimeMillis() - sp.getLong("kbUpdateCheckedAt", 0L) > KEYBOARD_EVERY_MS)
+            scope.launch { runCatching { refreshForKeyboard(ctx) } }
+        if (sp.getInt("kbUpdateCode", 0) <= BuildConfig.VERSION_CODE) return ""
+        return if (sp.getInt("kbUpdatePriority", 0) >= IMMEDIATE_PRIORITY) "required" else "available"
+    }
+
+    private suspend fun refreshForKeyboard(ctx: Context) {
+        val sp = Prefs.raw()
+        sp.edit().putLong("kbUpdateCheckedAt", System.currentTimeMillis()).apply()
+        if (play(ctx)) {
+            val info = playInfo(ctx) ?: return
+            val on = info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE ||
+                info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
+            sp.edit().putInt("kbUpdateCode", if (on) info.availableVersionCode() else 0)
+                .putInt("kbUpdatePriority", if (on) info.updatePriority() else 0).apply()
+        } else {
+            val info = withContext(Dispatchers.IO) { fetchLatest() } ?: return
+            val code = info.optInt("version_code")
+            sp.edit().putInt("kbUpdateCode", if (code > BuildConfig.VERSION_CODE) code else 0).putInt("kbUpdatePriority", 0).apply()
+        }
+    }
+
     // ---------------------------------------------------------------- "Keep in background": the progress as a notification
 
     private const val PROGRESS_ID = 4102

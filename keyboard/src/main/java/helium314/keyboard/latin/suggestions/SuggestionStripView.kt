@@ -259,8 +259,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (!helium314.keyboard.wingman.WingmanPanel.allowed(attrs.mTargetApplicationPackageName, attrs.mInputType)) return
         suggestionsStrip.removeAllViews()
         key.isVisible = false            // the key itself becomes the logo + "Write with AI", in the same place
-        suggestionsStrip.addView(helium314.keyboard.wingman.WingmanHint.make(context, Settings.getValues().mColors) { key.performClick() },
+        val update = helium314.keyboard.wingman.WingmanUpdate
+        suggestionsStrip.addView(helium314.keyboard.wingman.WingmanHint.make(context, Settings.getValues().mColors,
+            update.state, onUpdate = { update.open(context) }) { key.performClick() },
             LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        // asks the Wingman app whether an update is waiting (at most every few minutes); redraws the hint if that changed
+        update.refresh(context) { if (suggestedWords.isEmpty() && !toolbarContainer.isVisible) showWingmanHint() }
     }
 
     fun setExternalSuggestionView(view: View?, addCloseButton: Boolean) {

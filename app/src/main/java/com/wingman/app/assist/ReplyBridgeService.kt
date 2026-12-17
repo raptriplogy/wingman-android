@@ -50,9 +50,16 @@ class ReplyBridgeService : Service() {
                 STATUS -> answer(Bundle().apply {
                     putBoolean("assistant", WingmanAssistService.instance != null)
                     putBoolean("signedIn", Voxtale.signedIn())
+                    putString("update", com.wingman.app.core.Updater.keyboardState(this@ReplyBridgeService, scope))
                 })
                 SETUP -> { WingmanAssistService.openSettings(this@ReplyBridgeService); answer(Bundle()) }
-                OPEN -> {
+                OPEN -> if (data.getString("screen") == "update") {
+                    // the keyboard's update pill: Home opens the update (Play's own flow, or the required screen)
+                    runCatching { startActivity(Intent(this@ReplyBridgeService, com.wingman.app.ui.HomeActivity::class.java)
+                        .putExtra(com.wingman.app.core.Updater.EXTRA_SHOW_UPDATE, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)) }
+                    answer(Bundle())
+                } else {
                     val screen = if (data.getString("screen") == "rewards") com.wingman.app.ui.RewardsActivity::class.java
                                  else com.wingman.app.ui.PlansActivity::class.java
                     runCatching { startActivity(Intent(this@ReplyBridgeService, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
