@@ -49,8 +49,8 @@ import java.io.ByteArrayOutputStream
 
 /*
  * Assistant mode (a test): Wingman without the accessibility service, so payment apps (GPay, PhonePe, Paytm) have nothing
- * to object to. The person picks Wingman as the phone's digital assistant; then the assistant gesture (long-press home or
- * power, a corner swipe) or the "Wingman" quick-settings tile asks Android for the screen of the app in front: its text
+ * to object to. The person picks Wingman as the phone's digital assistant; then Wingman's keyboard or the "Wingman"
+ * quick-settings tile (never the phone's own assistant gesture, see onPrepareShow) asks Android for the screen of the app in front: its text
  * (AssistStructure) and a screenshot. Wingman reads the chat from the text, or from the screenshot with the on-phone reader
  * (ScreenOcr) when the text is thin, writes 3 replies, and a tap copies one to paste. No bubble, no typing, no sending.
  * Nothing here runs unless Wingman is the chosen assistant.
@@ -95,8 +95,7 @@ class WingmanAssistService : VoiceInteractionService() {
 }
 
 class WingmanAssistSessionService : VoiceInteractionSessionService() {
-    override fun onNewSession(args: Bundle?): VoiceInteractionSession =
-        AssistSession(this, args?.getBoolean(WingmanAssistService.SILENT) == true)
+    override fun onNewSession(args: Bundle?): VoiceInteractionSession = AssistSession(this)
 }
 
 /** The assistant role needs a speech recognizer; Wingman doesn't listen, so this one only says no. */
@@ -147,7 +146,7 @@ class AssistLaunchActivity : android.app.Activity() {
 }
 
 /** One look at the screen: what Android handed over, read into a chat, and the replies. */
-class AssistSession(ctx: Context, private val silent: Boolean = false) : VoiceInteractionSession(ctx) {
+class AssistSession(ctx: Context) : VoiceInteractionSession(ctx) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var structure: AssistStructure? = null
     private var gotAssist = false
@@ -158,9 +157,18 @@ class AssistSession(ctx: Context, private val silent: Boolean = false) : VoiceIn
     private lateinit var list: LinearLayout
     private var report = JSONObject()
 
-    override fun onCreate() {
-        super.onCreate()
-        if (silent) setUiEnabled(false)          // the reply keyboard shows the replies itself
+    private var silent = false
+    private var unasked = false
+
+    /** Android keeps one session and shows it again and again, so who asked is looked at every time: the reply keyboard
+     *  (no panel, it shows the replies itself), the tile (the panel), or neither. Neither means the phone's own assistant
+     *  gesture (holding home or power, a corner swipe), which happens by accident, in the middle of a reel for one: then
+     *  nothing opens, and nothing is read or sent. */
+    override fun onPrepareShow(args: Bundle?, showFlags: Int) {
+        super.onPrepareShow(args, showFlags)
+        unasked = args?.containsKey(WingmanAssistService.SILENT) != true
+        silent = args?.getBoolean(WingmanAssistService.SILENT) == true
+        setUiEnabled(!silent && !unasked)
     }
 
     /** The session's own context has no theme; Wingman's buttons need the app's. */
@@ -194,7 +202,8 @@ class AssistSession(ctx: Context, private val silent: Boolean = false) : VoiceIn
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         android.util.Log.i("WingmanAssist", "session shown, flags $showFlags")
-        structure = null; gotAssist = false; shot = null; gotShot = false; started = false
+        structure = null; gotAssist = false; shot = null; gotShot = false; started = unasked
+        if (unasked) { android.util.Log.i("WingmanAssist", "gesture ignored"); hide(); return }
         report = JSONObject().put("assistFlag", showFlags and SHOW_WITH_ASSIST != 0).put("shotFlag", showFlags and SHOW_WITH_SCREENSHOT != 0)
         if (!silent) { list.removeAllViews(); status.text = "Reading the screen…" }
         // The text and the screenshot come separately (or not at all, if a setting or the app blocks them): wait a moment.
@@ -203,7 +212,7 @@ class AssistSession(ctx: Context, private val silent: Boolean = false) : VoiceIn
 
     override fun onHandleAssist(state: AssistState) {
         android.util.Log.i("WingmanAssist", "assist focused=${state.isFocused} windows=${state.assistStructure?.windowNodeCount}")
-        if (!state.isFocused) return
+        if (!state.isFocused || unasked) return
         structure = state.assistStructure; gotAssist = true; maybeStart()
     }
 
@@ -215,6 +224,7 @@ class AssistSession(ctx: Context, private val silent: Boolean = false) : VoiceIn
 
     override fun onHandleScreenshot(screenshot: Bitmap?) {
         android.util.Log.i("WingmanAssist", "screenshot ${screenshot?.width}")
+        if (unasked) return
         shot = screenshot; gotShot = true; maybeStart()
     }
 
