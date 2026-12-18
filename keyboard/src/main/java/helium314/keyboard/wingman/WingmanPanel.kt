@@ -158,7 +158,14 @@ object WingmanPanel {
         // What they typed first is the instruction ("say no, offer Friday"); the replies replace it
         val ic = ime.currentInputConnection
         val draft = (ic?.getTextBeforeCursor(1000, 0)?.toString().orEmpty() + ic?.getTextAfterCursor(1000, 0)?.toString().orEmpty()).trim()
-        val clip = runCatching { c.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(c)?.toString() }.getOrNull()
+        // Only a message copied just now: an old copy, or a reply Wingman itself put there, is not what they want answered
+        val clip = runCatching {
+            c.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf {
+                System.currentTimeMillis() - it.description.timestamp < 5 * 60_000L && it.description.label != "Wingman reply"
+            }?.getItemAt(0)?.coerceToText(c)?.toString()
+        }.getOrNull()
+        // Where the keyboard starts: everything below it in a screenshot is Wingman's, not the chat
+        val keyboardTop = IntArray(2).also { (sw.stripContainer?.takeIf { s -> s.isShown } ?: keys).getLocationOnScreen(it) }[1]
 
         // The panel covers the strip and the keys, their heights together, and keeps clear of the navigation bar
         val stripH = sw.stripContainer?.height?.takeIf { it > 0 } ?: k.dp(40)
@@ -435,6 +442,8 @@ object WingmanPanel {
                 else loading()
                 val data = Bundle().apply {
                     putString("pkg", info?.packageName)
+                    val now = panel?.takeIf { it.isLaidOut }?.let { p -> IntArray(2).also { p.getLocationOnScreen(it) }[1] }
+                    putInt("keyboardTop", minOf(keyboardTop, now ?: keyboardTop))
                     putString("tone", if (tone == MY_WAY || tone == POLISH) "Mix" else tone)
                     if (tone == POLISH) putString("polish", draft)
                     putString("instruction", if (tone == MY_WAY) draft else "")

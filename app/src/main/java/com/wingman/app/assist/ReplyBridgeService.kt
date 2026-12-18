@@ -92,13 +92,14 @@ class ReplyBridgeService : Service() {
     private suspend fun replies(d: Bundle): Bundle {
         val out = Bundle()
         val pkg = d.getString("pkg")
+        val top = d.getInt("keyboardTop").takeIf { it > 0 }
         // Polish: what they typed, three ways; nothing to read from the screen
         d.getString("polish")?.trim()?.takeIf { it.isNotEmpty() }?.let { text ->
             // What they typed may be a note ("politely say no") rather than a draft: the AI decides, and the chat on screen
             // (when Wingman is the assistant and can read it quickly) lets a note's replies fit the conversation
             val seen = if (WingmanAssistService.instance == null) null else withTimeoutOrNull(2500) {
                 suspendCancellableCoroutine<ScreenRead.Result?> { cont ->
-                    if (!AssistBus.request { r -> if (cont.isActive) cont.resume(r) }) cont.resume(null)
+                    if (!AssistBus.request(top) { r -> if (cont.isActive) cont.resume(r) }) cont.resume(null)
                 }
             }?.takeIf { !it.empty && (pkg == null || it.pkg == pkg) }
             try {
@@ -124,7 +125,7 @@ class ReplyBridgeService : Service() {
         if (their == null) {
             read = withTimeoutOrNull(6000) {
                 suspendCancellableCoroutine<ScreenRead.Result?> { cont ->
-                    if (!AssistBus.request { r -> if (cont.isActive) cont.resume(r) }) cont.resume(null)
+                    if (!AssistBus.request(top) { r -> if (cont.isActive) cont.resume(r) }) cont.resume(null)
                 }
             }?.takeIf { !it.empty && (pkg == null || it.pkg == pkg) }
         }

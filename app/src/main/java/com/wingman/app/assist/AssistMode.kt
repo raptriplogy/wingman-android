@@ -223,7 +223,7 @@ class AssistSession(ctx: Context, private val silent: Boolean = false) : VoiceIn
     private suspend fun start() {
         if (started) return
         started = true
-        val r = ScreenRead.read(context, structure, shot)
+        val r = ScreenRead.read(context, structure, shot, if (silent) AssistBus.keyboardTop else null)
         report.put("app", r.pkg ?: "?").put("windows", structure?.windowNodeCount ?: -1).put("textLines", r.textLines)
             .put("textSides", r.lines.count { it.fromMe != null }).put("shot", r.shotSize ?: "none").put("via", r.via)
         android.util.Log.i("WingmanAssist", "report $report")

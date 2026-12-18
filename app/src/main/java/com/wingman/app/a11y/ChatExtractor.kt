@@ -43,6 +43,11 @@ object ChatExtractor {
     private const val MAX_LINES = 40
 
     private val timeRe = Regex("""^\d{1,2}[:.]\d{2}(\s?[aApP]\.?[mM]\.?)?$""")
+    /** "Seen 5m ago", "Delivered · 10:42", "Seen by Riya": a note under the user's message, not one. */
+    private val receiptRe = Regex("""^(seen|delivered|sent|read|opened)\s*(·|•|just now|now|today|yesterday|by |at \d|\d+\s?(s|m|h|d|w|min|hr|sec|day|week)\w*( ago)?$|\d{1,2}[:.]\d{2}).*""",
+        RegexOption.IGNORE_CASE)
+    /** Instagram's line above an answer: "You replied", "Replied to you", "You replied to Riya". */
+    private val repliedRe = Regex("""^(you replied( to .{1,30})?|(.{1,30} )?replied to (you|yourself|themselves))$""", RegexOption.IGNORE_CASE)
     private const val MONTHS = "(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*"
     private val dateRe = Regex(
         """^(today|yesterday|(mon|tue|wed|thu|fri|sat|sun)[a-z]*|\d{1,2}\s$MONTHS(\s\d{4})?|$MONTHS\s\d{1,2},?(\s\d{4})?|\d{1,2}/\d{1,2}/\d{2,4})$""",
@@ -55,7 +60,7 @@ object ChatExtractor {
         "read", "sent", "edited", "reply", "react", "like", "write a message…", "message…", "text message",
         "rcs message", "sms", "chat", "info", "new message", "scroll to bottom",
         "add contact", "save contact", "report spam", "block", "block & report spam", "block and report spam",
-        "not spam", "mute", "unblock", "view contact", "add to contacts"
+        "tap and hold to react", "not spam", "mute", "unblock", "view contact", "add to contacts"
     )
 
     /** A short text whose box can be tapped but not long-pressed is a button the app drew as plain text (Google
@@ -146,26 +151,16 @@ object ChatExtractor {
         return ChatSnapshot(pkg, title, lines, draft)
     }
 
-    fun side(r: Rect, screenW: Int): Boolean? = sideOf(r, screenW)
     fun keepText(t: String): Boolean = keep(t)
 
-    private fun sideOf(r: Rect, screenW: Int): Boolean? {
-        val leftGap = r.left
-        val rightGap = screenW - r.right
-        return when {
-            r.width() > screenW * 0.92 -> null
-            rightGap < leftGap * 0.6 -> true
-            leftGap < rightGap * 0.6 -> false
-            else -> null
-        }
-    }
+    private fun sideOf(r: Rect, screenW: Int): Boolean? = Sides.of(r.left, r.right, screenW)
 
     private fun keep(t: String): Boolean {
         val s = t.trim()
         if (s.length < 1) return false
         val low = s.lowercase()
         if (low in uiWords) return false
-        if (timeRe.matches(s) || dateRe.matches(s)) return false
+        if (timeRe.matches(s) || dateRe.matches(s) || (s.length <= 70 && repliedRe.matches(s)) || (s.length <= 40 && receiptRe.matches(s))) return false
         if (s.all { it.isDigit() || it == ' ' }) return false
         if (low.startsWith("last seen")) return false
         return true
