@@ -185,7 +185,63 @@ object Perms {
 
     /** Wingman's screen flashes back for a moment while the floating guide shrinks and Settings opens: not a real return. */
     fun justLeftForSettings(): Boolean =
-        System.currentTimeMillis() - com.wingman.app.core.Prefs.raw().getLong(WAIT_AT, 0L) < 2_500L
+        System.currentTimeMillis() - com.wingman.app.core.Prefs.raw().getLong(WAIT_AT, 0L) < 2_500L ||
+            android.os.SystemClock.elapsedRealtime() - leftAt < 2_500L
+
+    private var leftAt = -10_000L
+
+    /** Set while the person is off switching the keyboard on, so the "Choose keyboard" list opens when they're back. */
+    private var pickNext = false
+
+    /** Android's keyboard list with the floating guide over it (SetupGuideActivity), or alone on phones without it. */
+    fun openKeyboard(activity: android.app.Activity) {
+        leftAt = android.os.SystemClock.elapsedRealtime(); pickNext = true
+        if (SetupGuideActivity.supported(activity) && runCatching { SetupGuideActivity.openForKeyboard(activity) }.isSuccess) return
+        openKeyboardList(activity)
+        android.widget.Toast.makeText(activity, keyboardStepsShort().joinToString(", then "), android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    /** The list itself, opened fresh, with Wingman's row glowing where the phone can (see WingmanAssistService.openSettings). */
+    fun openKeyboardList(ctx: Context) {
+        val row = runCatching {
+            ctx.getSystemService(android.view.inputmethod.InputMethodManager::class.java).inputMethodList.first { it.packageName == ctx.packageName }.id
+        }.getOrNull()
+        val list = android.content.Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
+        if (row != null) list.putExtra(":settings:fragment_args_key", row)
+            .putExtra(":settings:show_fragment_args", android.os.Bundle().apply { putString(":settings:fragment_args_key", row) })
+        for (i in listOf(list, android.content.Intent(Settings.ACTION_SETTINGS))) if (runCatching {
+            ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        }.isSuccess) return
+    }
+
+    /** Back in front after openKeyboard: with the keyboard now on but not chosen, opens "Choose keyboard" for them, once.
+     *  Call from onWindowFocusChanged (Android shows that list only over a focused window). */
+    fun pickKeyboardIfBack(activity: android.app.Activity, hasFocus: Boolean) {
+        if (!hasFocus || !pickNext) return
+        if (!keyboardOn(activity)) { if (!justLeftForSettings()) pickNext = false; return }
+        pickNext = false
+        if (keyboardDefault(activity)) return
+        activity.window.decorView.postDelayed({
+            if (activity.hasWindowFocus()) activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()
+        }, 500)
+    }
+
+    /** The two taps in the keyboard list, for the floating guide. */
+    fun keyboardStepsShort(): List<String> = listOf("Turn on the Wingman switch", "Tap OK")
+
+    /** Opens the phone's assistant settings with the floating guide over them (SetupGuideActivity), or alone on phones
+     *  without it. [viaApps]: through Settings > Default apps. */
+    fun openAssistant(activity: android.app.Activity, viaApps: Boolean = com.wingman.app.assist.WingmanAssistService.viaDefaultApps) {
+        leftAt = android.os.SystemClock.elapsedRealtime()
+        if (SetupGuideActivity.supported(activity) && runCatching { SetupGuideActivity.openForAssistant(activity, viaApps) }.isSuccess) return
+        com.wingman.app.assist.WingmanAssistService.openSettings(activity, viaApps)
+        android.widget.Toast.makeText(activity, assistantStepsShort(viaApps).joinToString(", then "), android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    /** The two taps in the assistant settings, for the floating guide. The first says where, not only the words: a phone in
+     *  Hindi has other words there. */
+    fun assistantStepsShort(viaApps: Boolean): List<String> =
+        listOf(if (viaApps) "Tap \u201cDigital assistant app\u201d" else "Tap the top row (Google)", "Choose Wingman, then OK")
 
     /** The bubble is on: the guide and the path notice go. */
     fun setupFinished(ctx: Context) {

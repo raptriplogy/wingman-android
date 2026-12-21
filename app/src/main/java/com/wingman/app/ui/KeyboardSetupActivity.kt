@@ -1,6 +1,5 @@
 package com.wingman.app.ui
 
-import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
@@ -27,12 +26,12 @@ class KeyboardSetupActivity : AppCompatActivity() {
         col.groupLabel("Set it up")
         val g = col.group()
         enable = g.row("1. Turn on Wingman Keyboard", "Android warns that a keyboard can see what you type. Wingman's never leaves your phone") {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            Perms.openKeyboard(this)
         }
-        choose = g.row("2. Make it your keyboard", "Pick \"Wingman Keyboard\" in the list") {
+        choose = g.row("2. Make it your keyboard", "Pick \"Wingman\" in the list") {
             getSystemService(InputMethodManager::class.java).showInputMethodPicker()
         }
-        assist = g.row("3. Let it read chats (recommended)", "Tap “Default digital assistant app”, then choose Wingman. It looks at the chat only when you tap the Wingman icon. This replaces Google's assistant on long-press") {
+        assist = g.row("3. Let it read chats (recommended)", "Tap “Default digital assistant app”, then choose Wingman. It looks at the chat only when you tap the Wingman icon. Holding home or power stops opening Google") {
             openAssistantSettings()
         }
         col.note("Without step 3, tap the Wingman icon after copying their message, or type what they said.")
@@ -43,6 +42,7 @@ class KeyboardSetupActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!Perms.justLeftForSettings()) SetupGuideActivity.close()
         val imm = getSystemService(InputMethodManager::class.java)
         val on = imm.enabledInputMethodList.any { it.packageName.startsWith(KEYBOARD) }
         val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty()
@@ -55,5 +55,8 @@ class KeyboardSetupActivity : AppCompatActivity() {
     /** The keyboard is part of this app (the keyboard module): its id starts with this app's package. */
     private val KEYBOARD get() = "$packageName/"
 
-    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) onResume() }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus); if (hasFocus) onResume()
+        Perms.pickKeyboardIfBack(this, hasFocus)
+    }
 }

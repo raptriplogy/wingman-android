@@ -24,8 +24,8 @@
     <color name="emoji_tab_page_indicator_background_holo">#111111</color>
 
     <!-- Color resources for the old LXX_Light theme, now used for THEME_LIGHT. -->
-    <color name="key_hint_letter_color_lxx_light">#B337474F</color>
-    <color name="key_text_color_lxx_light">#37474F</color>
+    <color name="key_hint_letter_color_lxx_light">#80868B</color> <!-- Wingman: Gboard grey, was #B337474F -->
+    <color name="key_text_color_lxx_light">#202124</color> <!-- Wingman: Gboard text, was #37474F -->
 
     <!-- Color resources for the old LXX_Dark theme, now used for several dark themes. -->
     <color name="key_text_color_lxx_dark">#FFFFFF</color>

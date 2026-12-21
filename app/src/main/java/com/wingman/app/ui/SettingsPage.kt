@@ -58,7 +58,7 @@ class SettingsPage(private val a: HomeActivity) {
         c.groupLabel("Wingman").let { (it.layoutParams as LinearLayout.LayoutParams).topMargin = a.dp(20) }
         var g = c.group()
         kbStatus = g.row("Keyboard") {
-            if (!Perms.keyboardOn(a)) runCatching { a.startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+            if (!Perms.keyboardOn(a)) Perms.openKeyboard(a)
             else if (!Perms.keyboardDefault(a)) a.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()
             else a.startActivity(Intent(a, KeyboardSetupActivity::class.java))
         }

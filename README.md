@@ -29,6 +29,8 @@ What Wingman changed, from November 2026 onwards:
 - Several HeliBoard files were edited to fit that in, for example the suggestion strip, the toolbar, key codes and
   icons, default settings, and some strings and resources.
 - A Banglish dictionary was added (`keyboard/DICTIONARIES.md` lists every dictionary and where it came from).
+- The keys use the Google Sans font (`keyboard/src/main/res/font/google_sans_regular.ttf`, cut down to Latin, Greek and
+  Cyrillic), licensed under the SIL Open Font License 1.1 (`keyboard/LICENSE-OFL-1.1-GoogleSans.txt`).
 
 ## Build a debug APK
 

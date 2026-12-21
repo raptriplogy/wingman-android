@@ -8,6 +8,8 @@ package helium314.keyboard.latin;
 
 import android.content.Context;
 import android.media.AudioManager;
+import android.os.Build;
+import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -109,6 +111,19 @@ public final class AudioAndHapticFeedbackManager {
         if (hapticEvent.allowCustomDuration && mSettingsValues.mKeypressVibrationDuration >= 0) {
             vibrate(mSettingsValues.mKeypressVibrationDuration);
             return;
+        }
+        // Wingman: a crisp click on every key like Gboard. The view's KEYBOARD_TAP is very weak or silent on many
+        // phones (and on Android 13+ it obeys the system "keyboard vibration" switch), so key presses use the
+        // vibrator's predefined tick / click effect when there is one.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mVibrator != null
+                && (hapticEvent == HapticEvent.KEY_PRESS || hapticEvent == HapticEvent.KEY_REPEAT)) {
+            try {
+                mVibrator.vibrate(VibrationEffect.createPredefined(hapticEvent == HapticEvent.KEY_PRESS
+                        ? VibrationEffect.EFFECT_CLICK : VibrationEffect.EFFECT_TICK));
+                return;
+            } catch (RuntimeException e) {
+                // fall back to the system default below
+            }
         }
         // Go ahead with the system default
         if (viewToPerformHapticFeedbackOn != null) {

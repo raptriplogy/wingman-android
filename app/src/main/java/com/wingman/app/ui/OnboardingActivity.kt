@@ -48,6 +48,7 @@ class OnboardingActivity : AppCompatActivity() {
     private lateinit var content: FrameLayout
     private lateinit var dots: LinearLayout
     private var openedSettingsFor: String? = null
+    private var assistantTries = 0
     private var afterUnlock = false
 
 
@@ -81,10 +82,11 @@ class OnboardingActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!::steps.isInitialized) return
-        if (Perms.keyboardDefault(this)) Perms.setupFinished(this)
         // the old bubble was still on when this opened (its service connects late): off now
         if (upgrade && Perms.bubbleOn(this)) com.wingman.app.a11y.ReplyAccessibilityService.retire()
         if (Perms.justLeftForSettings()) return
+        if (Perms.keyboardDefault(this)) Perms.setupFinished(this)
+        SetupGuideActivity.close()
         val came = openedSettingsFor
         val cur = steps[index]
         when {
@@ -100,6 +102,7 @@ class OnboardingActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && ::steps.isInitialized && steps[index].id == "default" && steps[index].isDone()) next()
+        Perms.pickKeyboardIfBack(this, hasFocus)
     }
 
     private fun showStep(id: String) {
@@ -213,7 +216,7 @@ class OnboardingActivity : AppCompatActivity() {
             "keyboard", GuideAnimView.Scene.KEYBOARD_ON,
             "Turn on the Wingman keyboard",
             "Switch on \"Wingman\" in the list. Android's warning is standard for every keyboard: what you type stays on your phone.",
-            "Open keyboard settings", { openSettings("keyboard", Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+            "Open keyboard settings", { openedSettingsFor = "keyboard"; Perms.openKeyboard(this@OnboardingActivity) },
             isDone = { Perms.keyboardOn(this@OnboardingActivity) }
         ))
         add(Step(
@@ -230,8 +233,12 @@ class OnboardingActivity : AppCompatActivity() {
             "assistant", GuideAnimView.Scene.ASSISTANT,
             "Let Wingman read the chat",
             if (com.wingman.app.assist.WingmanAssistService.viaDefaultApps) "On the next screen (Default apps), tap “Digital assistant app”, then choose Wingman. It reads the chat only when you tap the Wingman icon."
-            else "On the next screen, tap “Default digital assistant app” (it says Google), then choose Wingman. It reads the chat only when you tap the Wingman icon.",
-            "Open assistant settings", { openedSettingsFor = "assistant"; com.wingman.app.assist.WingmanAssistService.openSettings(this@OnboardingActivity) },
+            else "On the next screen, tap the top row, “Default digital assistant app” (it says Google), then choose Wingman. It reads the chat only when you tap the Wingman icon.",
+            "Open assistant settings", {
+                // it didn't work the first time: the screen with the picture, which then tries the other way in
+                if (assistantTries++ == 0) { openedSettingsFor = "assistant"; Perms.openAssistant(this@OnboardingActivity) }
+                else openAssistantSettings()
+            },
             isDone = { Perms.assistantOn(this@OnboardingActivity) },
             secondary = "Skip: I'll copy their message instead", onSecondary = { next() }
         ))

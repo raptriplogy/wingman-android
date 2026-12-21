@@ -75,8 +75,9 @@ class WingmanAssistService : VoiceInteractionService() {
             }.getOrDefault(false)
         }
         const val SILENT = "wingman_silent"
-        /** The assistant is picked from Settings > Default apps (every brand). */
-        const val viaDefaultApps = true
+        /** Where the assistant is picked: Android's "Digital assistant app" page, one tap from the list; on vivo and iQOO
+         *  that page's top row does nothing, so there it is Settings > Default apps, a step earlier. */
+        val viaDefaultApps: Boolean get() = com.wingman.app.ui.Perms.brand == com.wingman.app.ui.Perms.Brand.VIVO
 
         fun isAssistant(ctx: Context): Boolean = runCatching {
             VoiceInteractionService.isActiveService(ctx, ComponentName(ctx, WingmanAssistService::class.java))
@@ -85,11 +86,15 @@ class WingmanAssistService : VoiceInteractionService() {
         /** Android's "Digital assistant app" screen. Apps can't open the list where Wingman is picked (that needs a
          *  system-only permission), so it opens one step before it; ui/AssistantGuideActivity says what to tap there. */
         fun openSettings(ctx: Context, defaultApps: Boolean = viaDefaultApps) {
-            // Settings > Default apps > Digital assistant app is the route on every brand (on vivo/iQOO the assistant page's
-            // own top row does nothing), so open Default apps; the assistant page only if a phone has no Default apps screen
-            val voice = Intent(Settings.ACTION_VOICE_INPUT_SETTINGS); val apps = Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS")
+            // The two extras are what Android's own Settings search uses to scroll to a row and make it glow: the row to tap.
+            // Not public API: a phone that doesn't know them just opens the page.
+            val row = "default_assist"
+            val voice = Intent(Settings.ACTION_VOICE_INPUT_SETTINGS).putExtra(":settings:fragment_args_key", row)
+                .putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", row) })
+            val apps = Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS")
             val tries = (if (defaultApps) listOf(apps, voice) else listOf(voice, apps)) + Intent(Settings.ACTION_SETTINGS)
-            for (i in tries) if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+            // CLEAR_TASK: a Settings page left open from before comes back as it was, without the glow
+            for (i in tries) if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) }.isSuccess) return
         }
     }
 }

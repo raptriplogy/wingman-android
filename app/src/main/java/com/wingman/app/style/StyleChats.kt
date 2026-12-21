@@ -57,8 +57,10 @@ object StyleChats {
         val list = all()
         val same = list.firstOrNull { norm(it.person) == norm(person) && it.app == app }
         val samples = ((same?.samples ?: emptyList()) + mine).distinct().takeLast(PER_CHAT)
+        // an export is the whole chat, so sharing it again doesn't add to the number
+        val count = if (app == "WhatsApp") maxOf(same?.count ?: 0, mine.size) else (same?.count ?: 0) + mine.size
         val c = Chat(same?.id ?: "c" + System.currentTimeMillis().toString(36), person, app, isGroup,
-            (same?.count ?: 0) + mine.size, System.currentTimeMillis(), samples)
+            count, System.currentTimeMillis(), samples)
         write(listOf(c) + list.filter { it.id != c.id })
         return c
     }
@@ -74,13 +76,32 @@ object StyleChats {
         return all().firstOrNull { it.id != "earlier" && norm(it.person) == n }?.samples.orEmpty()
     }
 
+    /** The chat's name in an export's file name: "WhatsApp Chat with Mom.txt" (Android), "WhatsApp Chat - Mom.zip" (iPhone). */
+    private fun chatName(fileName: String?): String? = fileName?.let { f ->
+        Regex("""(?i)whatsapp chat (?:with|-)\s*(.+?)(?:\s*\(\d+\))?(?:\.txt|\.zip)?$""").find(f.trim())?.groupValues?.get(1)?.trim()
+    }?.takeIf { it.isNotBlank() }
+
+    /** Which sender is the user, without asking, or null when it can't be told (a group, the first time). WhatsApp names the
+     *  file after the other person, so in a chat of two the user is the one it isn't named after. Else [known], the name the
+     *  user had in an earlier chat. */
+    fun meIn(fileName: String?, senders: List<String>, known: String): String? {
+        fun same(a: String, b: String) = a.trim().equals(b.trim(), true) || norm(a).let { it.isNotEmpty() && it == norm(b) }
+        if (senders.size == 2) {
+            val chat = chatName(fileName)
+            // a phone in another language words the file name its own way, but the person's name is still in it
+            val whole = norm(fileName.orEmpty())
+            val them = if (chat != null) senders.filter { same(it, chat) }
+                else senders.filter { val n = norm(it); n.length >= 3 && " $n " in " $whole " }
+            if (them.size == 1) return senders.first { it != them[0] }
+        }
+        return senders.firstOrNull { known.isNotBlank() && same(it, known) }
+    }
+
     /** The other person in an export: from the file name ("WhatsApp Chat with Mom.txt"), else the one other sender, else a
      *  group of the most active ones. */
     fun personOf(fileName: String?, senders: List<Pair<String, Int>>, me: String): Pair<String, Boolean> {
         val others = senders.map { it.first }.filter { !it.equals(me, true) }
-        val fromFile = fileName?.let { f ->
-            Regex("""(?i)whatsapp chat (?:with|-)\s*(.+?)(?:\.txt|\.zip)?$""").find(f.trim())?.groupValues?.get(1)?.trim()
-        }?.takeIf { it.isNotBlank() }
+        val fromFile = chatName(fileName)
         val group = others.size > 1
         return when {
             fromFile != null -> fromFile to group

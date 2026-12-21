@@ -29,7 +29,7 @@ class AssistantGuideActivity : AppCompatActivity() {
     private lateinit var open: Button
     private lateinit var mock: AssistMockView
     private var wentToSettings = false
-    // Settings > Default apps on every phone (the drawn "Digital assistant app" page stays for phones without it)
+    // The assistant page itself, or Settings > Default apps (vivo); a try that didn't work offers the other one
     private var viaApps = WingmanAssistService.viaDefaultApps
     private lateinit var intro: TextView
 
@@ -52,7 +52,7 @@ class AssistantGuideActivity : AppCompatActivity() {
         }
         why.addView(line("✓", "Wingman reads the chat only when you tap the Wingman icon"), why.lp())
         why.addView(line("✓", "No more copying their message first"), why.lp(10))
-        why.addView(line("↺", "Long-press of home or power opens Wingman instead of Google. You can switch back anytime."), why.lp(10))
+        why.addView(line("↺", "Holding home or power stops opening Google. You can switch back anytime."), why.lp(10))
 
         result = col.status().apply { visibility = View.GONE; typeface = Design.font(600) }
         open = Design.primaryButton(this, "Open settings") { go() }.also { col.addView(it, col.lp(20)) }
@@ -61,27 +61,32 @@ class AssistantGuideActivity : AppCompatActivity() {
 
     private fun go() {
         wentToSettings = true
-        WingmanAssistService.openSettings(this, viaApps)
+        Perms.openAssistant(this, viaApps)
     }
 
     override fun onResume() {
         super.onResume()
         mock.start()
+        if (Perms.justLeftForSettings()) return
+        SetupGuideActivity.close()
         if (!wentToSettings) {
             if (WingmanAssistService.isAssistant(this)) done()
             return
         }
         if (WingmanAssistService.isAssistant(this)) done()
         else {
-            result.text = if (viaApps) "Not set yet. In Default apps, tap “Digital assistant app”, then choose Wingman. If it isn't there, open Settings and search “digital assistant”."
-                else "Not set yet. Tap “Digital assistant app”, then choose Wingman."
+            // the other way in: some phones' assistant page has a row that does nothing
+            wentToSettings = false
+            viaApps = !viaApps
+            mock.viaApps = viaApps; intro.text = introText()
+            result.text = "Not set yet. “Try again” opens it another way."
             result.setTextColor(Design.dangerText(this)); result.visibility = View.VISIBLE
             open.text = "Try again"
         }
     }
 
-    private fun introText() = if (viaApps) "Your phone opens Default apps. Tap “Digital assistant app”, then choose Wingman. On some phones you'll first see “Default digital assistant app” at the top: tap that too."
-        else "Android opens its assistant settings. At the top you'll see “Default digital assistant app” with Google under it. It doesn't look like a button, but tap it."
+    private fun introText() = if (viaApps) "Your phone opens Default apps. Tap “Digital assistant app”, then choose Wingman. If you see a Google row first, tap that too."
+        else "Your phone opens the right page, with a small guide on top. Tap the top row, “Default digital assistant app” (it says Google), then choose Wingman."
 
     override fun onPause() { super.onPause(); mock.stop() }
 

@@ -10,7 +10,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.wingman.app.core.Prefs
@@ -22,6 +21,7 @@ import com.wingman.app.ui.field
 import com.wingman.app.ui.h1
 import com.wingman.app.ui.note
 import com.wingman.app.ui.pickWriteAs
+import com.wingman.app.ui.row
 import com.wingman.app.ui.writeAsLabel
 import com.wingman.app.ui.section
 import com.wingman.app.ui.setScrollContent
@@ -53,6 +53,7 @@ class StyleActivity : AppCompatActivity() {
     }
 
     private lateinit var people: android.widget.LinearLayout
+    private lateinit var who: android.widget.LinearLayout       // "Which one is you?", on the page, only when it can't be told
     private var pasteOpen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,13 +68,16 @@ class StyleActivity : AppCompatActivity() {
             "habits, never lines from another chat.")
         col.group(20).switchRow("Use my style in replies", null, Prefs.styleEnabled) { Prefs.styleEnabled = it }
 
+        who = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; visibility = android.view.View.GONE }
+        col.addView(who, col.lp(0))
+
         // ---------------------------------------------------------------- whose chats
         col.section("Whose chats I learned from")
         people = col.group(12)
         col.addView(Design.primaryButton(this, "Add a WhatsApp chat") { addChat() }, col.lp(16))
         col.note("In WhatsApp: open the chat, ⋮ > More > Export chat > Without media, then pick Wingman. " +
             "Only your own messages are kept, and only on this phone.")
-        nameBox = col.field("Your name as it shows in the chat (leave blank and I'll ask)", Prefs.myName, "e.g. Raman")
+        nameBox = col.field("Your name as it shows in the chat (leave blank and Wingman works it out)", Prefs.myName, "e.g. Raman")
         countText = col.status()
         renderPeople()
 
@@ -249,24 +253,25 @@ class StyleActivity : AppCompatActivity() {
         }
     }
 
-    /** Which sender is the user: the saved name if it's in the chat, else asked. */
+    /** Which sender is the user: told from the chat (StyleChats.meIn); only when it can't be, asked on the page itself. */
     private fun chooseMe(msgs: List<WhatsAppExportParser.Msg>, shared: Boolean, fileName: String?) {
         val typed = nameBox.text.toString().trim()
         val senders = WhatsAppExportParser.senders(msgs)
-        val match = senders.firstOrNull { it.first.equals(typed, ignoreCase = true) }?.first
-        if (match != null) {
-            keepMine(msgs, match, shared, fileName)
-        } else {
-            val labels = senders.take(12).map { "${it.first}  (${it.second} msgs)" }.toTypedArray()
-            MaterialAlertDialogBuilder(this@StyleActivity)
-                .setTitle("Which one is you?")
-                .setItems(labels) { _, which ->
-                    val me = senders[which].first
-                    nameBox.setText(me)
-                    keepMine(msgs, me, shared, fileName)
-                }
-                .show()
+        who.removeAllViews(); who.visibility = android.view.View.GONE
+        val me = StyleChats.meIn(fileName, senders.map { it.first }, typed)
+        if (me != null) { nameBox.setText(me); keepMine(msgs, me, shared, fileName); return }
+        who.section("Which one is you?")
+        who.note("Asked once: next time Wingman knows your name.")
+        val list = who.group(12)
+        senders.take(12).forEach { (name, n) ->
+            list.row(name, "$n messages") {
+                who.removeAllViews(); who.visibility = android.view.View.GONE
+                nameBox.setText(name)
+                keepMine(msgs, name, shared, fileName)
+            }
         }
+        who.visibility = android.view.View.VISIBLE
+        who.post { who.requestRectangleOnScreen(android.graphics.Rect(0, 0, who.width, who.height), false) }
     }
 
     private fun keepMine(msgs: List<WhatsAppExportParser.Msg>, me: String, shared: Boolean = false, fileName: String? = null) {

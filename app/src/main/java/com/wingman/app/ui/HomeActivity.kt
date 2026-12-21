@@ -150,8 +150,16 @@ class HomeActivity : AppCompatActivity() {
         setIntent(intent)          // the update notification, tapped while Wingman was already open
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        Perms.pickKeyboardIfBack(this, hasFocus)
+        // Android's "Choose keyboard" list is only a pop-up over this screen: show what was picked once it closes
+        if (hasFocus && home != null) window.decorView.postDelayed({ if (!isFinishing && !isDestroyed) refresh() }, 300)
+    }
+
     override fun onResume() {
         super.onResume()
+        if (!Perms.justLeftForSettings()) SetupGuideActivity.close()
         if (Perms.bubbleOn(this)) Perms.setupFinished(this)
         if (home == null) return
         // The server said this build is too old: the "Update Wingman" screen goes over everything until it's updated.

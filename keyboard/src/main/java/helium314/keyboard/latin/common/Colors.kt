@@ -101,23 +101,26 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
     private val keyText = getKeyText(context)
     private val keyHintText = getKeyHintText(context)
     private val spaceBarText = getSpaceBarText(context)
+    private val actionKeyIcon = getActionKeyIcon(context)
 
-    private fun getAccent(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_accent1_100)
-        else ContextCompat.getColor(context, android.R.color.system_accent1_200)
+    // Wingman: Gboard's Material You colours. Letters in near-black neutral (not tinted), number hints in grey,
+    // shift / delete / ?123 in the secondary container colour, Enter in the primary colour with a dark icon.
+    private fun getAccent(context: Context) = ContextCompat.getColor(context, android.R.color.system_accent1_200)
     private fun getGesture(context: Context) = if (isNight) accent
         else ContextCompat.getColor(context, android.R.color.system_accent1_600)
     private fun getBackground(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_900)
         else ContextCompat.getColor(context, android.R.color.system_neutral1_50)
     private fun getKeyBackground(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_800)
         else  ContextCompat.getColor(context, android.R.color.system_neutral1_0)
-    private fun getFunctionalKey(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_accent2_300)
+    private fun getFunctionalKey(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_accent2_700)
         else ContextCompat.getColor(context, android.R.color.system_accent2_100)
     private fun getKeyText(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_50)
-        else ContextCompat.getColor(context, android.R.color.system_accent3_900)
-    private fun getKeyHintText(context: Context) = if (isNight) keyText
-        else ContextCompat.getColor(context, android.R.color.system_accent3_700)
-    private fun getSpaceBarText(context: Context) = if (isNight) ColorUtils.setAlphaComponent(ContextCompat.getColor(context, android.R.color.system_neutral1_50), 127)
-        else ColorUtils.setAlphaComponent(ContextCompat.getColor(context, android.R.color.system_accent3_700), 127)
+        else ContextCompat.getColor(context, android.R.color.system_neutral1_900)
+    private fun getKeyHintText(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral2_300)
+        else ContextCompat.getColor(context, android.R.color.system_neutral2_500)
+    private fun getSpaceBarText(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral2_300)
+        else ContextCompat.getColor(context, android.R.color.system_neutral2_500)
+    private fun getActionKeyIcon(context: Context) = ContextCompat.getColor(context, android.R.color.system_accent1_900)
 
     override fun haveColorsChanged(context: Context) =
         accent != getAccent(context)
@@ -128,6 +131,7 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
                 || keyText != getKeyText(context)
                 || keyHintText != getKeyHintText(context)
                 || spaceBarText != getSpaceBarText(context)
+                || actionKeyIcon != getActionKeyIcon(context)
 
     private val navBar: Int
     /** brightened or darkened variant of [background], to be used if exact background color would be
@@ -233,7 +237,7 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
 
             functionalKeyStateList =
                 if (!isNight) pressedStateList(doubleAdjustedFunctionalKey, functionalKey)
-                else pressedStateList(functionalKey, doubleAdjustedKeyBackground)
+                else pressedStateList(brighten(functionalKey), functionalKey)
 
             actionKeyStateList =
                 if (!isNight) pressedStateList(gesture, accent)
@@ -270,9 +274,8 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
 
         actionKeyIconColorFilter = when {
             themeStyle == STYLE_HOLO -> keyTextFilter
-            // the white icon may not have enough contrast, and can't be adjusted by the user
-            isBrightColor(accent) -> colorFilter(Color.DKGRAY)
-            else -> null
+            // Wingman: like Gboard, a dark icon on the light primary colour, day and night
+            else -> colorFilter(actionKeyIcon)
         }
     }
 
@@ -287,7 +290,7 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
             EMOJI_SEARCH_TEXT, CLIPBOARD_SUGGESTION_ICON -> keyText
         KEY_HINT_TEXT -> keyHintText
         SPACE_BAR_TEXT -> spaceBarText
-        FUNCTIONAL_KEY_BACKGROUND, EMOJI_SEARCH_BACKGROUND -> if (!isNight) functionalKey else doubleAdjustedKeyBackground
+        FUNCTIONAL_KEY_BACKGROUND, EMOJI_SEARCH_BACKGROUND -> functionalKey
         SPACE_BAR_BACKGROUND -> spaceBar
         MORE_SUGGESTIONS_WORD_BACKGROUND, MAIN_BACKGROUND -> background
         KEY_BACKGROUND -> keyBackground

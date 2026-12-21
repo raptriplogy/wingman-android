@@ -76,6 +76,14 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val ctx: Context = this
+        // Wingman: Android's keyboard list opens this when the row's name is tapped instead of its switch. Send them back to
+        // the switch (HeliBoard's own welcome screens are never shown: Wingman's onboarding does that job).
+        if (intent?.getBooleanExtra("spellchecker", false) != true
+            && !UncachedInputMethodManagerUtils.isThisImeEnabled(this, getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)) {
+            android.widget.Toast.makeText(this, "Tap the switch next to Wingman to turn it on", android.widget.Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         val cvDeferred = lifecycleScope.async(Dispatchers.Default) { ComposeView(context = ctx) }
         val jobs = mutableListOf(
             lifecycleScope.launch(Dispatchers.Default) { settingsContainer = SettingsContainer(ctx) },
@@ -104,10 +112,6 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                     val dictUri by dictUriFlow.collectAsState()
                     val crashReports by crashReportFiles.collectAsState()
                     val crashFilePicker = filePicker { saveCrashReports(it) }
-                    var showWelcomeWizard by rememberSaveable { mutableStateOf(
-                        !UncachedInputMethodManagerUtils.isThisImeCurrent(this, imm)
-                                || !UncachedInputMethodManagerUtils.isThisImeEnabled(this, imm)
-                    ) }
                     if (spellchecker)
                         Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { innerPadding ->
                             Column(Modifier.padding(innerPadding)) {
@@ -124,9 +128,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                                 settingsContainer[Settings.PREF_SPELLCHECK_SUGGEST]!!.Preference()
                             }
                         }
-                    else if (showWelcomeWizard) {
-                        WelcomeWizard(close = { showWelcomeWizard = false }, finish = this::finish)
-                    } else {
+                    else {
                         SettingsNavHost(onClickBack = { this.finish() })
                         if (crashReports.isNotEmpty()) {
                             val ctx = LocalContext.current

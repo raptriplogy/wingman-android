@@ -465,7 +465,9 @@ public class KeyboardView extends View {
             blendAlpha(paint, params.mAnimAlpha);
             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
             final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
-            final boolean isFunctionalKeyAndRoundedStyle = mColors.getThemeStyle().equals(STYLE_ROUNDED) && key.hasFunctionalBackground();
+            // Wingman: in the rounded (Gboard-like) style every key is a pill, so the hint goes inside the curve
+            final boolean isRoundedStyle = mColors.getThemeStyle().equals(STYLE_ROUNDED);
+            boolean hintInsideRoundedCorner = false;
             final float hintX, hintBaseline;
             if (key.hasHintLabel()) {
                 // The hint label is placed just right of the key label. Used mainly on
@@ -492,14 +494,19 @@ public class KeyboardView extends View {
                 // The hint letter is placed at top-right corner of the key. Used mainly on phone.
                 final float hintDigitWidth = TypefaceUtils.getReferenceDigitWidth(paint);
                 final float hintLabelWidth = TypefaceUtils.getStringWidth(hintLabel, paint);
-                hintBaseline = -paint.ascent();
-                hintX = isFunctionalKeyAndRoundedStyle
-                        ? keyWidth - hintBaseline
-                        : keyWidth - mKeyHintLetterPadding - Math.max(hintDigitWidth, hintLabelWidth) / 2.0f;
+                hintInsideRoundedCorner = isRoundedStyle;
+                if (hintInsideRoundedCorner) {
+                    // Gboard-like: a small number high in the top-right of the pill, clear of the letter
+                    hintBaseline = -paint.ascent() + keyHeight * 0.08f;
+                    hintX = keyWidth - Math.max(hintDigitWidth, hintLabelWidth) / 2.0f - keyWidth * 0.18f;
+                } else {
+                    hintBaseline = -paint.ascent();
+                    hintX = keyWidth - mKeyHintLetterPadding - Math.max(hintDigitWidth, hintLabelWidth) / 2.0f;
+                }
                 paint.setTextAlign(Align.CENTER);
             }
-            final float adjustmentY = isFunctionalKeyAndRoundedStyle
-                    ? hintBaseline * 0.5f
+            final float adjustmentY = hintInsideRoundedCorner
+                    ? 0f
                     : params.mHintLabelVerticalAdjustment * labelCharHeight;
             canvas.drawText(hintLabel, 0, hintLabel.length(), hintX, hintBaseline + adjustmentY, paint);
         } else if (hintIcon != null) {

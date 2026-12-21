@@ -418,10 +418,7 @@ class HomePage(private val a: HomeActivity) {
                 heroFix.text = if (on) "Choose Wingman" else "Turn on keyboard"
                 heroFix.setOnClickListener {
                     if (on) a.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()
-                    else {
-                        a.toast("Switch on “Wingman”, then come back")
-                        runCatching { a.startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-                    }
+                    else Perms.openKeyboard(a)
                 }
             }
             !pink -> {

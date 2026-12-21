@@ -5,7 +5,9 @@ package helium314.keyboard.keyboard
 import android.content.Context
 import android.graphics.Typeface
 import android.widget.TextView
+import androidx.core.content.res.ResourcesCompat
 import androidx.compose.ui.text.font.FontFamily
+import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.isEmoji
 import helium314.keyboard.latin.settings.Settings
 
@@ -26,6 +28,29 @@ object KeyboardTypeface {
             Typeface.createFromFile(Settings.getCustomFontFile(context))
         }.getOrNull()
     }
+
+    // Wingman: without a font of the person's own, the keys use Google Sans (Gboard's font, SIL OFL 1.1, see
+    // keyboard/LICENSE-OFL-1.1-GoogleSans.txt). It holds Latin, Greek and Cyrillic only: other scripts (Hindi,
+    // Bengali...) fall back to the phone's own fonts, as in Gboard.
+    private var cachedBundledTypeface: Typeface? = null
+    @Volatile
+    private var bundledTypefaceLoaded = false
+
+    private fun bundledTypeface(): Typeface? {
+        if (bundledTypefaceLoaded) return cachedBundledTypeface
+        val context = Settings.getCurrentContext() ?: return null
+        synchronized(lock) {
+            if (!bundledTypefaceLoaded) {
+                cachedBundledTypeface = runCatching { ResourcesCompat.getFont(context, R.font.google_sans_regular) }.getOrNull()
+                bundledTypefaceLoaded = true
+            }
+            return cachedBundledTypeface
+        }
+    }
+
+    /** The font for key labels and other keyboard text: the person's own font if they set one, else Google Sans. */
+    @JvmStatic
+    fun keyTypeface(): Typeface? = customTypeface() ?: bundledTypeface()
 
     private fun loadCustomEmojiTypeface(context: Context): Typeface? {
         return runCatching {
@@ -75,7 +100,7 @@ object KeyboardTypeface {
         return if (emojiTypeface != null && text != null && isEmoji(text)) {
             emojiTypeface
         } else {
-            customTypeface() ?: defaultTypeface
+            keyTypeface() ?: defaultTypeface
         }
     }
 
