@@ -79,7 +79,7 @@ class SetupGuideActivity : AppCompatActivity() {
     private val strip get() = assistant || keyboard
     private val heading get() = when { assistant -> "Let Wingman read chats"; keyboard -> "Turn on the keyboard"; else -> "Turn on the bubble" }
     private val steps get() = when {
-        assistant -> Perms.assistantStepsShort(viaApps); keyboard -> Perms.keyboardStepsShort(); else -> Perms.bubbleStepsShort()
+        assistant -> Perms.assistantStepsShort(viaApps, Perms.assistantLost(this)); keyboard -> Perms.keyboardStepsShort(); else -> Perms.bubbleStepsShort()
     }
     private val done get() = if (keyboard) Perms.keyboardOn(this) else Perms.assistantOn(this)
     private val back = object : android.content.BroadcastReceiver() {

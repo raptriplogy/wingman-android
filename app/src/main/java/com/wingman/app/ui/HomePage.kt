@@ -425,9 +425,11 @@ class HomePage(private val a: HomeActivity) {
                 backdrop.panel = Design.surface(a); backdrop.stroke = Design.accent(a); backdrop.bubble = Design.bg(a)
                 backdrop.blob = Design.tint(a); backdrop.spark = Design.outlineStrong(a)
                 heroPill.text = "1 step left"
-                heroTitle.text = "Wingman is on. One step left"
-                heroBody.text = "Right now you copy their message first. Let Wingman read the chat, then just tap the Wingman icon."
-                heroFix.text = "Let Wingman read the chat"
+                val lost = Perms.assistantLost(a)
+                heroTitle.text = if (lost) "Let Wingman read chats again" else "Wingman is on. One step left"
+                heroBody.text = if (lost) "Your phone switches this off when it restarts. Until you turn it back on, copy their message, then tap the Wingman icon."
+                                else "Right now you copy their message first. Let Wingman read the chat, then just tap the Wingman icon."
+                heroFix.text = if (lost) "Turn it back on" else "Let Wingman read the chat"
                 heroFix.setOnClickListener { a.openAssistantSettings() }
             }
             else -> {

@@ -177,7 +177,8 @@ class SettingsPage(private val a: HomeActivity) {
         kbStatus.value = when { !kbOn -> "● Off"; !kbChosen -> "● Not chosen"; else -> "● On" }
         kbStatus.subtitle = when { !kbOn -> "Tap to switch it on"; !kbChosen -> "Tap to pick Wingman"; else -> null }
         chatStatus.value = if (reads) "● On" else "● Off"
-        chatStatus.subtitle = if (reads) null else "Tap to fix, so you don't have to copy messages"
+        chatStatus.subtitle = if (reads) null else if (Perms.assistantLost(a)) "Your phone switched it off when it restarted. Tap to turn it back on"
+            else "Tap to fix, so you don't have to copy messages"
         statusDot(kbStatus, kbOn && kbChosen); statusDot(chatStatus, reads)
         kbLanguages.subtitle = "English" + helium314.keyboard.wingman.WingmanLanguages.chosen(a)
             .sortedBy { helium314.keyboard.wingman.WingmanLanguages.ALL.indexOf(it) }

@@ -140,6 +140,28 @@ class WingmanAssistTile : TileService() {
     }
 }
 
+/** The assistant gesture on phones that open an app for it (see the manifest). Holding home by accident must show nothing,
+ *  like the gesture in AssistSession: it ends at once. */
+class AssistGestureActivity : android.app.Activity() {
+    companion object {
+        /** On low-memory phones only: Android's assistant list there shows an app only for this activity. */
+        fun enableIfNeeded(ctx: Context) {
+            if (ctx.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice != true) return
+            val me = ComponentName(ctx, AssistGestureActivity::class.java); val on = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            runCatching {
+                if (ctx.packageManager.getComponentEnabledSetting(me) != on)
+                    ctx.packageManager.setComponentEnabledSetting(me, on, android.content.pm.PackageManager.DONT_KILL_APP)
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        finish()
+        overridePendingTransition(0, 0)
+    }
+}
+
 /** Opened by the tile so Android closes the shade: it ends at once and, a moment later, Wingman looks at the app below. */
 class AssistLaunchActivity : android.app.Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {

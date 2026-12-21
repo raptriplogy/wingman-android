@@ -37,10 +37,12 @@ class AssistantGuideActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val col = column()
         setScrollContent(col, back = true)
-        title = col.h1("Make Wingman your assistant")
+        title = col.h1(if (Perms.assistantLost(this)) "Let Wingman read chats again" else "Make Wingman your assistant")
         intro = col.body(introText())
         mock = AssistMockView(this)
         col.addView(mock, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(300)).apply { topMargin = dp(20) })
+        // the drawing shows Google being swapped for Wingman, not the None-first way
+        if (Perms.assistantLost(this)) mock.visibility = View.GONE
 
         val why = col.card(20)
         fun line(mark: String, text: String) = LinearLayout(this).apply {
@@ -77,16 +79,19 @@ class AssistantGuideActivity : AppCompatActivity() {
         else {
             // the other way in: some phones' assistant page has a row that does nothing
             wentToSettings = false
-            viaApps = !viaApps
+            val lost = Perms.assistantLost(this)
+            if (!lost) viaApps = !viaApps
             mock.viaApps = viaApps; intro.text = introText()
-            result.text = "Not set yet. “Try again” opens it another way."
+            mock.visibility = if (lost) View.GONE else View.VISIBLE
+            result.text = if (lost) "Not on yet. Choose None first, then choose Wingman." else "Not set yet. “Try again” opens it another way."
             result.setTextColor(Design.dangerText(this)); result.visibility = View.VISIBLE
             open.text = "Try again"
         }
     }
 
-    private fun introText() = if (viaApps) "Your phone opens Default apps. Tap “Digital assistant app”, then choose Wingman. If you see a Google row first, tap that too."
-        else "Your phone opens the right page, with a small guide on top. Tap the top row, “Default digital assistant app” (it says Google), then choose Wingman."
+    private fun introText() = if (Perms.assistantLost(this)) "Your phone switches this off when it restarts. To turn it back on, tap the top row, choose None, then choose Wingman and tap OK. Choosing None first matters."
+        else if (viaApps) "Your phone opens Default apps. Tap “Digital assistant app”, then choose Wingman. If you see a Google row first, tap that too."
+        else "Your phone opens the right page" + (if (SetupGuideActivity.supported(this)) ", with a small guide on top" else "") + ". Tap the top row, “Default digital assistant app” (it says Google), then choose Wingman."
 
     override fun onPause() { super.onPause(); mock.stop() }
 

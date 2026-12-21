@@ -249,6 +249,23 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Low-memory phones (Android Go, e.g. Redmi A1) list only apps with an ASSIST activity as assistants, never the service
+             above. This puts Wingman on that list; once picked, Android still starts the service. Shows nothing itself. Switched on
+             only on those phones (AssistGestureActivity.enableIfNeeded), so nothing changes on the others. -->
+        <activity
+            android:name=".assist.AssistGestureActivity"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Wingman"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".ui.KeyboardSetupActivity"
             android:exported="false" />

@@ -36,6 +36,7 @@ import kotlin.coroutines.resume
  * - [REPLIES] with "polish" (what they typed): three versions of it, with "labels" (Fixed, Smoother, Shorter or Formal)
  * - [SETUP]: {} → {} (opens Android's digital assistant settings)
  * - [OPEN]: {screen: "plans" or "rewards"} → {} (opens that Wingman screen)
+ * "no_assistant" with lost = true: the phone switched the assistant off when it restarted (low-memory phones).
  * An answer with an error may carry need = "limit" (out of replies) and rewards = true (the Rewards page is there).
  */
 class ReplyBridgeService : Service() {
@@ -131,6 +132,7 @@ class ReplyBridgeService : Service() {
         }
         if (read == null && their == null && d.getString("instruction").isNullOrBlank()) {
             out.putString("error", if (WingmanAssistService.instance == null) "no_assistant" else "unreadable")
+            out.putBoolean("lost", com.wingman.app.ui.Perms.assistantLost(this))
             return out
         }
         try {

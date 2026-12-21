@@ -12,6 +12,7 @@ class WingmanApp : Application() {
         super.onCreate()
         helium314.keyboard.latin.App.init(this)     // the Wingman Keyboard (HeliBoard) starts with the app
         Prefs.init(this)
+        com.wingman.app.assist.AssistGestureActivity.enableIfNeeded(this)
         // Play Store copy or sideloaded APK: crash reports carry it (Wingman has no analytics since 8 Dec 2026; active users
         // are counted on the server from reply requests)
         com.wingman.app.core.Voxtale.channel = com.wingman.app.core.Voxtale.channelOf(packageName)

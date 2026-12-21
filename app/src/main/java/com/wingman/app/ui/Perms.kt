@@ -22,6 +22,12 @@ object Perms {
     /** Wingman is the phone's digital assistant, so ✦ can read the chat on screen. */
     fun assistantOn(ctx: Context): Boolean = com.wingman.app.assist.WingmanAssistService.isAssistant(ctx)
 
+    /** Wingman is still the picked assistant, but the phone isn't running it: low-memory phones (Android Go) switch it off
+     *  at every restart, and picking it again while it's already picked does nothing. They have to pick None first. */
+    fun assistantLost(ctx: Context): Boolean = Build.VERSION.SDK_INT >= 29 &&
+        ctx.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true && !assistantOn(ctx) &&
+        runCatching { ctx.getSystemService(android.app.role.RoleManager::class.java).isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT) }.getOrDefault(false)
+
     fun bubbleOn(ctx: Context): Boolean {
         val enabled = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
         val cn = ComponentName(ctx, ReplyAccessibilityService::class.java)
@@ -235,13 +241,14 @@ object Perms {
         leftAt = android.os.SystemClock.elapsedRealtime()
         if (SetupGuideActivity.supported(activity) && runCatching { SetupGuideActivity.openForAssistant(activity, viaApps) }.isSuccess) return
         com.wingman.app.assist.WingmanAssistService.openSettings(activity, viaApps)
-        android.widget.Toast.makeText(activity, assistantStepsShort(viaApps).joinToString(", then "), android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(activity, assistantStepsShort(viaApps, assistantLost(activity)).joinToString(". "), android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** The two taps in the assistant settings, for the floating guide. The first says where, not only the words: a phone in
      *  Hindi has other words there. */
-    fun assistantStepsShort(viaApps: Boolean): List<String> =
-        listOf(if (viaApps) "Tap \u201cDigital assistant app\u201d" else "Tap the top row (Google)", "Choose Wingman, then OK")
+    fun assistantStepsShort(viaApps: Boolean, lost: Boolean = false): List<String> =
+        listOf(if (viaApps) "Tap \u201cDigital assistant app\u201d" else if (lost) "Tap the top row (Wingman)" else "Tap the top row (Google)",
+            if (lost) "Choose None, then Wingman" else "Choose Wingman, then OK")
 
     /** The bubble is on: the guide and the path notice go. */
     fun setupFinished(ctx: Context) {

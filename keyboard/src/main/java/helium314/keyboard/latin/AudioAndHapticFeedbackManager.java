@@ -112,14 +112,13 @@ public final class AudioAndHapticFeedbackManager {
             vibrate(mSettingsValues.mKeypressVibrationDuration);
             return;
         }
-        // Wingman: a crisp click on every key like Gboard. The view's KEYBOARD_TAP is very weak or silent on many
+        // Wingman: a light tick on every key. The view's KEYBOARD_TAP is very weak or silent on many
         // phones (and on Android 13+ it obeys the system "keyboard vibration" switch), so key presses use the
-        // vibrator's predefined tick / click effect when there is one.
+        // vibrator's predefined tick when there is one: the lightest (the click felt too strong).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mVibrator != null
                 && (hapticEvent == HapticEvent.KEY_PRESS || hapticEvent == HapticEvent.KEY_REPEAT)) {
             try {
-                mVibrator.vibrate(VibrationEffect.createPredefined(hapticEvent == HapticEvent.KEY_PRESS
-                        ? VibrationEffect.EFFECT_CLICK : VibrationEffect.EFFECT_TICK));
+                mVibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK));
                 return;
             } catch (RuntimeException e) {
                 // fall back to the system default below
