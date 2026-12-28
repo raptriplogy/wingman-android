@@ -120,7 +120,7 @@ class ReplyBridgeService : Service() {
             }
             return out
         }
-        val their = d.getString("their")?.trim()?.takeIf { it.isNotEmpty() }
+        val their = d.getString("their")?.trim()?.takeIf { it.isNotEmpty() }?.let { Copied.transcript(it, d.getBoolean("mine"), Prefs.myName) }
         val label = KnownApps.labelOf(this, pkg)
         var read: ScreenRead.Result? = null
         if (their == null) {
@@ -137,7 +137,7 @@ class ReplyBridgeService : Service() {
         }
         try {
             val set = ReplyEngine.suggest(
-                transcript = (read?.transcript ?: their?.let { "Them: $it" })?.ifBlank { null },
+                transcript = (read?.transcript ?: their)?.ifBlank { null },
                 contact = read?.title, appLabel = label, tone = d.getString("tone") ?: "Mix",
                 instruction = d.getString("instruction").orEmpty(), language = Prefs.language,
                 screenshotJpegB64 = read?.shotB64,

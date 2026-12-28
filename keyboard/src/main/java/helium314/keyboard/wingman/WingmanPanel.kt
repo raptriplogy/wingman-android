@@ -164,6 +164,7 @@ object WingmanPanel {
                 System.currentTimeMillis() - it.description.timestamp < 5 * 60_000L && it.description.label != "Wingman reply"
             }?.getItemAt(0)?.coerceToText(c)?.toString()
         }.getOrNull()
+        var clipMine = false      // the copied message is the user's own: only they can tell (the switch in the header)
         // Where the keyboard starts: everything below it in a screenshot is Wingman's, not the chat
         val keyboardTop = IntArray(2).also { (sw.stripContainer?.takeIf { s -> s.isShown } ?: keys).getLocationOnScreen(it) }[1]
 
@@ -189,11 +190,29 @@ object WingmanPanel {
             textSize = 13f; typeface = k.medium; setTextColor(GOLD); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             letterSpacing = 0.01f
         }
+        // after replies to a copied message, in the mood's place: who wrote it. The other side writes new replies.
+        val who = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE }
+        fun askWhoWrote() {
+            mood.text = if (c.resources.configuration.screenWidthDp < 350) "From" else "Copied from"; mood.setTextColor(DIM)
+            who.removeAllViews()
+            listOf("Them" to false, "Me" to true).forEach { (label, mine) ->
+                val on = mine == clipMine
+                who.addView(TextView(c).apply {
+                    text = label; textSize = 13f; typeface = if (on) k.semibold else k.medium; setTextColor(if (on) Color.WHITE else DIM); maxLines = 1
+                    gravity = Gravity.CENTER; minWidth = k.dp(48); setPadding(k.dp(10), 0, k.dp(10), 0)
+                    background = k.touchable(if (on) PINK else CHIP, 15f, if (on) 0 else 1, HAIR)
+                    contentDescription = (if (mine) "I wrote the copied message" else "They wrote the copied message") + if (on) ", selected" else ""
+                    setOnClickListener { if (clipMine != mine) { it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); clipMine = mine; cache.clear(); load(false) } }
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, k.dp(30)).apply { leftMargin = k.dp(6) })
+            }
+            who.visibility = View.VISIBLE
+        }
         val header = LinearLayout(c).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(k.dp(14), 0, k.dp(4), 0)
             addView(spark)
             addView(mood, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = k.dp(8) })
+            addView(who)
             addView(k.iconButton(R.drawable.ic_wm_refresh, "New replies") { cache.remove(tone); load(true) }, LinearLayout.LayoutParams(k.dp(40), k.dp(40)))
             // back to the keys: Gboard's own "ABC" (its emoji and GIF panels), so people already know it
             addView(LinearLayout(c).apply {
@@ -309,6 +328,7 @@ object WingmanPanel {
 
         var wroteFromNote = false     // Polish found a note ("politely say no"), not a draft, and wrote replies from it
         fun setMood(m: String?, loading: Boolean = false) {
+            who.visibility = View.GONE
             val text = when {
                 loading && tone == POLISH -> "Working on what you wrote…"
                 tone == POLISH && wroteFromNote -> "From your note" + (m?.let { ": $it" } ?: "")
@@ -429,6 +449,7 @@ object WingmanPanel {
             setMood(b.getString("mood")?.takeIf { it.isNotBlank() })
             val labels = b.getStringArray("labels")?.toList()
             deal(replies.take(3).mapIndexed { i, r -> replyCard(r, labels?.getOrNull(i)?.takeIf { it.isNotBlank() }) { insert(ime, info, r, b, draft) } }, animate = fresh)
+            if (b.getString("source") == "their") askWhoWrote()
         }
 
         load = { fresh ->
@@ -454,7 +475,7 @@ object WingmanPanel {
                         b == null -> { setMood(null); message("Open the Wingman app once, then try again.") }
                         b.getString("error") in setOf("no_assistant", "unreadable") && !clip.isNullOrBlank() && clip.length < 2000 -> {
                             // couldn't see the chat: reply to what they copied
-                            WingmanBridge.ask(c, WingmanBridge.REPLIES, Bundle(data).apply { putString("their", clip) }) { b2 ->
+                            WingmanBridge.ask(c, WingmanBridge.REPLIES, Bundle(data).apply { putString("their", clip); putBoolean("mine", clipMine) }) { b2 ->
                                 if (id != request) return@ask
                                 if (b2 == null) { setMood(null); message("Wingman didn't answer.", "Try again") { load(true) } }
                                 else {
