@@ -54,6 +54,7 @@ object WingmanPanel {
         "Short" to "Short", "Say no" to "Say no nicely", "Sorry" to "Apologise", "Formal" to "Formal")
     private const val MY_WAY = "__my_way__"
     private const val POLISH = "__polish__"
+    private const val TONE_SETTLE_MS = 450L
     private val MONEY = setOf("com.google.android.apps.nbu.paisa.user", "com.phonepe.app", "net.one97.paytm", "in.org.npci.upiapp")
 
     // Classic, as the bubble's panel draws it
@@ -183,6 +184,7 @@ object WingmanPanel {
         var tone = if (draft.isNotEmpty()) POLISH else "Mix"
         val cache = HashMap<String, Bundle>()
         lateinit var load: (Boolean) -> Unit
+        var toneWait = 0L    // after a tone tap, wait this long before asking: they may be on their way to another tone
 
         // ---- header: ✦ + the mood (marigold) · refresh · back to the keys
         val spark = k.icon(R.drawable.ic_wm_spark, GOLD, 16)
@@ -241,7 +243,7 @@ object WingmanPanel {
                         if (on) Color.WHITE else if (t == POLISH) GOLD else DIM, 14), LinearLayout.LayoutParams(k.dp(14), k.dp(14)).apply { rightMargin = k.dp(6) })
                     addView(TextView(c).apply { text = label; textSize = 13f; typeface = if (on) k.semibold else k.medium; setTextColor(if (on) Color.WHITE else DIM); maxLines = 1 })
                     contentDescription = (if (t == POLISH) "Polish what I wrote" else "$label tone") + if (on) ", selected" else ""
-                    setOnClickListener { if (tone != t) { it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); tone = t; paintTones(); load(false) } }
+                    setOnClickListener { if (tone != t) { it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); tone = t; paintTones(); toneWait = TONE_SETTLE_MS; load(false) } }
                 }
                 tones.addView(pill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, k.dp(30)).apply { rightMargin = k.dp(6) })
             }
@@ -440,6 +442,11 @@ object WingmanPanel {
                     // Recharge opens the packs and Play's payment sheet right over the chat
                     if (b.getBoolean("rewards")) message(err, "Recharge", { open("buy"); close() }, "Earn 10 free: invite friends", { open("rewards") })
                     else message(err, "Recharge") { open("buy"); close() }
+                } else if (b.getString("need") == "unused") {
+                    // no "Try again": it can't work before tomorrow, and there is no set on screen to pick from
+                    val later = "That's a lot of replies today without using one. New ones start at 5:30 am India time."
+                    if (b.getBoolean("signedIn")) message(later)
+                    else message("$later Or sign in to keep going.", "Sign in with Google") { WingmanUpdate.signIn(c); close() }
                 } else message(err, "Try again") { load(true) }
                 return
             }
@@ -454,6 +461,8 @@ object WingmanPanel {
 
         load = { fresh ->
             val id = ++request
+            val wait = toneWait
+            toneWait = 0L
             val cached = cache[tone]?.takeIf { !fresh }
             if (cached != null) show(cached, fresh = false) else {
                 setMood(null, loading = true)
@@ -461,50 +470,55 @@ object WingmanPanel {
                 if (cards.childCount == 3 && cards.getChildAt(0) is LinearLayout && (cards.getChildAt(0) as LinearLayout).childCount == 2 && !fresh)
                     for (i in 0 until cards.childCount) cards.getChildAt(i).animate().alpha(0.4f).setDuration(150).start()
                 else loading()
-                val data = Bundle().apply {
-                    putString("pkg", info?.packageName)
-                    val now = panel?.takeIf { it.isLaidOut }?.let { p -> IntArray(2).also { p.getLocationOnScreen(it) }[1] }
-                    putInt("keyboardTop", minOf(keyboardTop, now ?: keyboardTop))
-                    putString("tone", if (tone == MY_WAY || tone == POLISH) "Mix" else tone)
-                    if (tone == POLISH) putString("polish", draft)
-                    putString("instruction", if (tone == MY_WAY) draft else "")
-                }
-                WingmanBridge.ask(c, WingmanBridge.REPLIES, data) { b ->
-                    if (id != request) return@ask
-                    when {
-                        b == null -> { setMood(null); message("Open the Wingman app once, then try again.") }
-                        b.getString("error") in setOf("no_assistant", "unreadable") && !clip.isNullOrBlank() && clip.length < 2000 -> {
-                            // couldn't see the chat: reply to what they copied
-                            WingmanBridge.ask(c, WingmanBridge.REPLIES, Bundle(data).apply { putString("their", clip); putBoolean("mine", clipMine) }) { b2 ->
-                                if (id != request) return@ask
-                                if (b2 == null) { setMood(null); message("Wingman didn't answer.", "Try again") { load(true) } }
-                                else {
-                                    if (b2.getString("error") == null) cache[tone] = b2
-                                    show(b2, fresh = true)
-                                    // replied to a copied message because Wingman can't read the chat: offer the fix, now and
-                                    // then (where the copying is felt), not on every reply
-                                    val now = System.currentTimeMillis()
-                                    if (b.getString("error") == "no_assistant" && b2.getString("error") == null && now - tipShownAt > 6 * 3600_000L) {
-                                        tipShownAt = now
-                                        cards.addView(TextView(c).apply {
-                                            text = "Tired of copying? Let Wingman read the chat  ›"; textSize = 13.5f; typeface = k.semibold
-                                            setTextColor(GOLD); gravity = Gravity.CENTER; setPadding(k.dp(12), k.dp(10), k.dp(12), k.dp(6))
-                                            setOnClickListener { WingmanBridge.ask(c, WingmanBridge.SETUP, Bundle()) {}; close() }
-                                        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                main.postDelayed(later@{
+                    // another tone, or closed, while waiting: nothing is asked, so no set is written that nobody will see
+                    if (id != request) return@later
+                    val data = Bundle().apply {
+                        putBoolean("fresh", fresh)
+                        putString("pkg", info?.packageName)
+                        val now = panel?.takeIf { it.isLaidOut }?.let { p -> IntArray(2).also { p.getLocationOnScreen(it) }[1] }
+                        putInt("keyboardTop", minOf(keyboardTop, now ?: keyboardTop))
+                        putString("tone", if (tone == MY_WAY || tone == POLISH) "Mix" else tone)
+                        if (tone == POLISH) putString("polish", draft)
+                        putString("instruction", if (tone == MY_WAY) draft else "")
+                    }
+                    WingmanBridge.ask(c, WingmanBridge.REPLIES, data) { b ->
+                        if (id != request) return@ask
+                        when {
+                            b == null -> { setMood(null); message("Open the Wingman app once, then try again.") }
+                            b.getString("error") in setOf("no_assistant", "unreadable") && !clip.isNullOrBlank() && clip.length < 2000 -> {
+                                // couldn't see the chat: reply to what they copied
+                                WingmanBridge.ask(c, WingmanBridge.REPLIES, Bundle(data).apply { putString("their", clip); putBoolean("mine", clipMine) }) { b2 ->
+                                    if (id != request) return@ask
+                                    if (b2 == null) { setMood(null); message("Wingman didn't answer.", "Try again") { load(true) } }
+                                    else {
+                                        if (b2.getString("error") == null) cache[tone] = b2
+                                        show(b2, fresh = true)
+                                        // replied to a copied message because Wingman can't read the chat: offer the fix, now and
+                                        // then (where the copying is felt), not on every reply
+                                        val now = System.currentTimeMillis()
+                                        if (b.getString("error") == "no_assistant" && b2.getString("error") == null && now - tipShownAt > 6 * 3600_000L) {
+                                            tipShownAt = now
+                                            cards.addView(TextView(c).apply {
+                                                text = "Tired of copying? Let Wingman read the chat  ›"; textSize = 13.5f; typeface = k.semibold
+                                                setTextColor(GOLD); gravity = Gravity.CENTER; setPadding(k.dp(12), k.dp(10), k.dp(12), k.dp(6))
+                                                setOnClickListener { WingmanBridge.ask(c, WingmanBridge.SETUP, Bundle()) {}; close() }
+                                            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                                        }
                                     }
                                 }
                             }
+                            b.getString("error") == "no_assistant" -> { setMood(null)
+                                message(if (b.getBoolean("lost")) "The restart turned off chat reading. Turn it on, or copy their message."
+                                    else "Let Wingman read the chat, or copy their message and tap the icon again.",
+                                    if (b.getBoolean("lost")) "Turn it on" else "Set up") {
+                                    WingmanBridge.ask(c, WingmanBridge.SETUP, Bundle()) {}
+                                } }
+                            b.getString("error") == "unreadable" -> { setMood(null); message("Couldn't read this chat. Copy their message, then tap the Wingman icon.") }
+                            else -> { if (b.getString("error") == null) cache[tone] = b; show(b, fresh = true) }
                         }
-                        b.getString("error") == "no_assistant" -> { setMood(null)
-                            message(if (b.getBoolean("lost")) "The restart turned off chat reading. Turn it on, or copy their message."
-                                else "Let Wingman read the chat, or copy their message and tap the icon again.",
-                                if (b.getBoolean("lost")) "Turn it on" else "Set up") {
-                                WingmanBridge.ask(c, WingmanBridge.SETUP, Bundle()) {}
-                            } }
-                        b.getString("error") == "unreadable" -> { setMood(null); message("Couldn't read this chat. Copy their message, then tap the Wingman icon.") }
-                        else -> { if (b.getString("error") == null) cache[tone] = b; show(b, fresh = true) }
                     }
-                }
+                }, wait)
             }
         }
 

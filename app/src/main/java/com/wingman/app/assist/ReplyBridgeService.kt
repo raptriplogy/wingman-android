@@ -28,9 +28,10 @@ import kotlin.coroutines.resume
  * with Wingman's key may: the signature permission in the manifest) and sends small messages; everything about replies
  * stays in this app: reading the chat through the assistant role, the AI, charging, memory.
  *
- * Messages (Message.what, data in a Bundle, answer to msg.replyTo with the same what):
+ * Messages (Message.what, data in a Bundle, answer to msg.replyTo with the same what and arg1):
  * - [STATUS]: {} → {assistant: Boolean, signedIn: Boolean}
- * - [REPLIES]: {pkg, tone, instruction, their} → {mood, replies: String[], genId, source, error}
+ * - [REPLIES]: {pkg, tone, instruction, their, fresh} → {mood, replies: String[], genId, source, error}; without fresh,
+ *   the same ask gets the same set again (ReplyCache)
  *   source is "screen" (read through the assistant), "their" (the text the keyboard sent: copied or typed), or "".
  * - [USED]: {genId, text, pkg, contact} → {} (charges the reply, teaches Memory)
  * - [REPLIES] with "polish" (what they typed): three versions of it, with "labels" (Fixed, Smoother, Shorter or Formal)
@@ -42,12 +43,15 @@ import kotlin.coroutines.resume
 class ReplyBridgeService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    private val cache = ReplyCache<Bundle>(scope)
+
     private val messenger = Messenger(object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg: Message) {
             val to = msg.replyTo ?: return
             val what = msg.what
             val data = msg.data ?: Bundle()
-            fun answer(b: Bundle) = runCatching { to.send(Message.obtain(null, what).apply { this.data = b }) }
+            val ask = msg.arg1          // which ask this answers: two can be on their way at once
+            fun answer(b: Bundle) = runCatching { to.send(Message.obtain(null, what, ask, 0).apply { this.data = b }) }
             when (what) {
                 STATUS -> answer(Bundle().apply {
                     putBoolean("assistant", WingmanAssistService.instance != null)
@@ -82,6 +86,7 @@ class ReplyBridgeService : Service() {
                     val id = data.getString("genId")
                     val app = KnownApps.labelOf(this@ReplyBridgeService, data.getString("pkg"))
                     scope.launch { id?.let { runCatching { Voxtale.used(it) } } }
+                    if (id != null) cache.drop { it.getString("genId") == id }
                     runCatching { Memory.picked(Memory.chatKey(app, data.getString("contact")), "", data.getString("text").orEmpty(), "keyboard") }
                     answer(Bundle())
                 }
@@ -103,22 +108,7 @@ class ReplyBridgeService : Service() {
                     if (!AssistBus.request(top) { r -> if (cont.isActive) cont.resume(r) }) cont.resume(null)
                 }
             }?.takeIf { !it.empty && (pkg == null || it.pkg == pkg) }
-            try {
-                val set = ReplyEngine.polish(text, KnownApps.labelOf(this, pkg), KnownApps.kindOf(pkg).let { if (it == "other") "chat" else it },
-                    contact = seen?.title, transcript = seen?.transcript?.ifBlank { null })
-                out.putString("mood", set.mood)
-                out.putStringArray("replies", set.replies.map { it.text }.toTypedArray())
-                out.putStringArray("labels", set.replies.map { it.tone }.toTypedArray())
-                out.putString("genId", set.genId)
-                out.putString("source", "polish")
-                out.putString("polishMode", set.mode)
-            } catch (e: AiException) {
-                out.putString("error", e.message ?: "Couldn't polish it")
-                limitInfo(e, out)
-            } catch (e: Exception) {
-                out.putString("error", "Couldn't polish it: ${e.message ?: e.javaClass.simpleName}")
-            }
-            return out
+            return cached(d, listOf("polish", pkg, text, seen?.title, seen?.transcript)) { polished(text, pkg, seen) }
         }
         val their = d.getString("their")?.trim()?.takeIf { it.isNotEmpty() }?.let { Copied.transcript(it, d.getBoolean("mine"), Prefs.myName) }
         val label = KnownApps.labelOf(this, pkg)
@@ -135,11 +125,23 @@ class ReplyBridgeService : Service() {
             out.putBoolean("lost", com.wingman.app.ui.Perms.assistantLost(this))
             return out
         }
+        val tone = d.getString("tone") ?: "Mix"
+        val instruction = d.getString("instruction").orEmpty()
+        // a screenshot differs every time (its clock alone), so only asks read as text can be answered again
+        if (read?.shotB64 != null) return suggested(pkg, tone, instruction, their, read)
+        return cached(d, listOf("reply", pkg, tone, instruction, their, read?.title, read?.transcript)) {
+            suggested(pkg, tone, instruction, their, read)
+        }
+    }
+
+    private suspend fun suggested(pkg: String?, tone: String, instruction: String, their: String?, read: ScreenRead.Result?): Bundle {
+        val out = Bundle()
+        val label = KnownApps.labelOf(this, pkg)
         try {
             val set = ReplyEngine.suggest(
                 transcript = (read?.transcript ?: their)?.ifBlank { null },
-                contact = read?.title, appLabel = label, tone = d.getString("tone") ?: "Mix",
-                instruction = d.getString("instruction").orEmpty(), language = Prefs.language,
+                contact = read?.title, appLabel = label, tone = tone,
+                instruction = instruction, language = Prefs.language,
                 screenshotJpegB64 = read?.shotB64,
                 kind = read?.kind ?: KnownApps.kindOf(pkg).let { if (it == "other") "chat" else it }
             )
@@ -150,17 +152,51 @@ class ReplyBridgeService : Service() {
             out.putString("source", if (read != null) "screen" else "their")
         } catch (e: AiException) {
             out.putString("error", e.message ?: "Couldn't get replies")
-                limitInfo(e, out)
+            limitInfo(e, out)
         } catch (e: Exception) {
             out.putString("error", "Couldn't get replies: ${e.message ?: e.javaClass.simpleName}")
         }
         return out
     }
 
+    private suspend fun polished(text: String, pkg: String?, seen: ScreenRead.Result?): Bundle {
+        val out = Bundle()
+        try {
+            val set = ReplyEngine.polish(text, KnownApps.labelOf(this, pkg), KnownApps.kindOf(pkg).let { if (it == "other") "chat" else it },
+                contact = seen?.title, transcript = seen?.transcript?.ifBlank { null })
+            out.putString("mood", set.mood)
+            out.putStringArray("replies", set.replies.map { it.text }.toTypedArray())
+            out.putStringArray("labels", set.replies.map { it.tone }.toTypedArray())
+            out.putString("genId", set.genId)
+            out.putString("source", "polish")
+            out.putString("polishMode", set.mode)
+        } catch (e: AiException) {
+            out.putString("error", e.message ?: "Couldn't polish it")
+            limitInfo(e, out)
+        } catch (e: Exception) {
+            out.putString("error", "Couldn't polish it: ${e.message ?: e.javaClass.simpleName}")
+        }
+        return out
+    }
+
+    /** One answer per ask (see [ReplyCache]). [parts] is everything the replies are written from. */
+    private suspend fun cached(d: Bundle, parts: List<String?>, make: suspend () -> Bundle): Bundle {
+        val key = (parts + settings()).joinToString("\u0000") { it.orEmpty() }
+        return Bundle(cache.get(key, d.getBoolean("fresh"), keep = { it.getString("error") == null }, make = make))
+    }
+
+    /** What else replies depend on: after a change here, or for another account, a set is written anew. */
+    private fun settings() = listOf(Prefs.language, Prefs.myGender, Prefs.boldness.toString(), Prefs.replyCount.toString(), Prefs.myName,
+        Prefs.aboutMe, Prefs.styleEnabled.toString(), Prefs.styleProfile, Prefs.learnOn.toString(), Prefs.voxtaleEmail)
+
     /** Out of replies: the keyboard offers Recharge and, when the server has it, inviting friends. */
     private fun limitInfo(e: AiException, out: Bundle) {
         // a guest out of free replies (the server's sign-in wall): the panel offers Google sign-in and the replies it gives
         if (e is com.wingman.app.core.NeedSignIn) { out.putString("need", "signin"); out.putInt("welcome", Prefs.welcomeReplies); return }
+        // too many sets nobody picked from (main.py UNPICKED_DAILY): asking again can't work until tomorrow
+        if (e.message.orEmpty().contains("without using one")) {
+            out.putString("need", "unused"); out.putBoolean("signedIn", Voxtale.signedIn()); return
+        }
         if (e !is com.wingman.app.core.LimitHit) return
         out.putString("need", "limit")
         out.putBoolean("rewards", Prefs.rewardsOn && Voxtale.signedIn())

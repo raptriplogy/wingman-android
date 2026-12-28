@@ -29,10 +29,11 @@ object WingmanBridge {
     private var service: Messenger? = null
     private var bound = false
     private val waiting = ArrayList<Pair<Message, (Bundle?) -> Unit>>()
-    private val callbacks = HashMap<Int, (Bundle?) -> Unit>()
+    private val callbacks = HashMap<Int, (Bundle?) -> Unit>()      // by the ask's number (Message.arg1)
+    private var asked = 0
 
     private val incoming = Messenger(object : Handler(Looper.getMainLooper()) {
-        override fun handleMessage(msg: Message) { callbacks.remove(msg.what)?.invoke(msg.data) }
+        override fun handleMessage(msg: Message) { callbacks.remove(msg.arg1)?.invoke(msg.data) }
     })
 
     private val connection = object : ServiceConnection {
@@ -54,7 +55,7 @@ object WingmanBridge {
 
     /** Sends [what] with [data]; [done] gets the answer (null if Wingman isn't installed or doesn't answer). */
     fun ask(ctx: Context, what: Int, data: Bundle, done: (Bundle?) -> Unit) {
-        val m = Message.obtain(null, what).apply { this.data = data; replyTo = incoming }
+        val m = Message.obtain(null, what, ++asked, 0).apply { this.data = data; replyTo = incoming }
         if (service != null) { send(m, done); return }
         val i = target(ctx) ?: run { done(null); return }
         waiting.add(m to done)
@@ -63,7 +64,8 @@ object WingmanBridge {
     }
 
     private fun send(m: Message, done: (Bundle?) -> Unit) {
-        callbacks[m.what] = done
-        runCatching { service!!.send(m) }.onFailure { callbacks.remove(m.what); service = null; bound = false; done(null) }
+        val n = m.arg1
+        callbacks[n] = done
+        runCatching { service!!.send(m) }.onFailure { callbacks.remove(n); service = null; bound = false; done(null) }
     }
 }
