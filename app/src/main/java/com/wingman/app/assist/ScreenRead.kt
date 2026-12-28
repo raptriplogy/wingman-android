@@ -35,14 +35,15 @@ object ScreenRead {
     suspend fun read(ctx: Context, s: AssistStructure?, shot: Bitmap?, keyboardTop: Int? = null): Result {
         val dm = ctx.resources.displayMetrics
         val pkg = s?.activityComponent?.packageName
-        val fromText = s?.let { withContext(Dispatchers.Default) { linesOf(it, dm.widthPixels, dm.heightPixels) } }.orEmpty()
+        val (fromText, oneSided) = s?.let { withContext(Dispatchers.Default) { linesOf(it, dm.widthPixels, dm.heightPixels) } } ?: (emptyList<ChatLine>() to false)
         // The screenshot shows the message box and the keyboard too: without this cut, the panel's own words ("Reading the
         // chat", "Short") were read as the newest messages
         val end = listOfNotNull(keyboardTop, s?.let { boxTop(it, dm.heightPixels) }).filter { it > dm.heightPixels * 0.25 }.minOrNull()
         var lines = fromText
         var via = "text"
         var b64: String? = null
-        if (lines.count { it.fromMe != null } < 2 && shot != null) {
+        // where everybody writes at the left (Slack, Discord), a picture tells no more about who wrote than the text did
+        if (lines.count { it.fromMe != null } < 2 && shot != null && !oneSided) {
             val ocr = runCatching { ScreenOcr.readChat(shot, false, end) }.getOrDefault(emptyList())
             if (ocr.count { it.fromMe != null } >= 2 || ocr.size >= 3) { lines = ocr; via = "screenshot (read on the phone)" }
             else { b64 = withContext(Dispatchers.Default) { jpeg(shot, end) }; via = "screenshot (AI)" }
@@ -51,36 +52,44 @@ object ScreenRead {
             shot?.let { "${it.width}x${it.height}" })
     }
 
-    /** Every piece of text with its place on screen (sides from where it sits), minus the header and the message box. */
-    private fun linesOf(s: AssistStructure, w: Int, h: Int): List<ChatLine> {
-        val seen = all(s).filter { it.box.top > h * 0.12 && it.box.top < h * 0.92 }
+    /** Every piece of text with its place on screen (sides from where it sits), minus the header and the message box; and
+     *  whether the app puts everybody's messages at the left. */
+    private fun linesOf(s: AssistStructure, w: Int, h: Int): Pair<List<ChatLine>, Boolean> {
+        val blank = ArrayList<Sides.Box>()
+        val seen = all(s, blank).filter { it.box.top > h * 0.12 && it.box.top < h * 0.92 }
             .sortedBy { it.box.top }.distinctBy { it.text + it.box.top / 8 }.takeLast(40)
-        val sides = Sides.settle(seen.map { Triple(Sides.of(it.box, it.around, w, h), it.box.left, it.box.right) }, w)
-        return seen.zip(sides) { t, side -> ChatLine(side, t.text.take(600), t.box.top) }
+        val photos = blank.filter { Sides.isPhoto(it, w) }
+        val placed = seen.map { t -> Sides.Line(t.box, t.around, t.text.length,
+            photos.any { it.right <= t.box.left && it.top < t.box.bottom && it.bottom > t.box.top }) }
+        return seen.zip(Sides.place(placed, w, h)) { t, side -> ChatLine(side, t.text.take(600), t.box.top) } to Sides.oneSided(placed, w)
     }
 
     /** A piece of text, its place, and the boxes it sits in (outermost first): its bubble is one of them. */
-    private class Seen(val text: String, val box: Sides.Box, val around: List<Sides.Box>)
+    private class Seen(val text: String, val box: Sides.Box, val around: List<Sides.Frame>)
 
-    private fun all(s: AssistStructure): List<Seen> {
+    /** [blank]: gets the places of what shows no text (photos are among them). */
+    private fun all(s: AssistStructure, blank: MutableList<Sides.Box>? = null): List<Seen> {
         val out = ArrayList<Seen>()
-        for (i in 0 until s.windowNodeCount) { val win = s.getWindowNodeAt(i); walk(win.rootViewNode, win.left, win.top, emptyList(), out) }
+        for (i in 0 until s.windowNodeCount) { val win = s.getWindowNodeAt(i); walk(win.rootViewNode, win.left, win.top, emptyList(), out, blank) }
         return out
     }
 
-    private fun walk(n: AssistStructure.ViewNode, x0: Int, y0: Int, around: List<Sides.Box>, out: MutableList<Seen>) {
-        if (Sides.notTheMessage(n.idEntry)) return
+    /** [part]: inside something that isn't the message's words (a quote): it only counts for how wide the bubble is filled. */
+    private fun walk(n: AssistStructure.ViewNode, x0: Int, y0: Int, around: List<Sides.Frame>, out: MutableList<Seen>,
+                     blank: MutableList<Sides.Box>?, part: Boolean = false) {
+        val aside = part || Sides.notTheMessage(n.idEntry)
         val x = x0 + n.left - n.scrollX
         val y = y0 + n.top - n.scrollY
         val t = n.text?.toString()?.trim()
         val box = n.className?.contains("EditText") == true          // the message being typed is not part of the chat
         val place = Sides.Box(x, y, x + n.width, y + n.height)
-        if (!box && !t.isNullOrEmpty() && n.visibility == View.VISIBLE && ChatExtractor.keepText(t) && n.width > 0 && n.height > 0) {
-            out.add(Seen(t, place, around))
+        if (!box && !t.isNullOrEmpty() && n.visibility == View.VISIBLE && n.width > 0 && n.height > 0) {
+            around.forEach { it.holds(place) }
+            if (!aside && ChatExtractor.keepText(t)) out.add(Seen(t, place, around))
         }
-        if (n.childCount == 0) return
-        val inside = around + place
-        for (i in 0 until n.childCount) walk(n.getChildAt(i), x, y, inside, out)
+        if (n.childCount == 0) { if (t.isNullOrEmpty() && n.visibility == View.VISIBLE) blank?.add(place); return }
+        val inside = around + Sides.Frame(place)
+        for (i in 0 until n.childCount) walk(n.getChildAt(i), x, y, inside, out, blank, aside)
     }
 
     /** The top of the message box: the lowest text box on the screen. */

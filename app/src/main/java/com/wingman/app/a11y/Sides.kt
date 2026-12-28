@@ -25,22 +25,71 @@ object Sides {
         val rightGap = screenW - right
         return when {
             right - left > screenW * 0.92 -> null
+            // from the photo at the left all the way to the screen's edge: the room beside a photo, not a bubble (they keep a margin)
+            rightGap < screenW * 0.005 && left < screenW * 0.25 -> null
             rightGap < left * 0.6 -> true
             left < rightGap * 0.6 -> false
             else -> null
         }
     }
 
-    /** [around]: the boxes the text sits in, outermost first. The outermost one that is clearly on a side decides (the bubble
-     *  or its row); a full-width row and anything as tall as a list say nothing. Else the text's own place. */
-    fun of(text: Box, around: List<Box>, screenW: Int, screenH: Int): Boolean? =
-        around.firstNotNullOfOrNull { b -> if (b.width <= 0 || b.height > screenH * 0.45) null else of(b.left, b.right, screenW) }
-            ?: of(text.left, text.right, screenW)
+    /** A box that texts sit in, and how far the texts inside it (the time and a quoted message too) really reach. */
+    class Frame(val box: Box) {
+        var left = Int.MAX_VALUE; private set
+        var right = Int.MIN_VALUE; private set
+        fun holds(b: Box): Frame { left = minOf(left, b.left); right = maxOf(right, b.right); return this }
+    }
+
+    /** A message: the place of its words, the boxes around them (outermost first), how many letters it has, and whether a small
+     *  photo stands beside it at the left edge ([photo]). */
+    class Line(val text: Box, val around: List<Frame>, val letters: Int = 0, val photo: Boolean = false)
+
+    /** Is [b] (no words in it) somebody's photo at the left of a message? */
+    fun isPhoto(b: Box, screenW: Int): Boolean = b.width > screenW * 0.04 && b.width < screenW * 0.15 && b.left >= 0 && b.left < screenW * 0.06 &&
+        b.height > b.width * 0.75 && b.height < b.width * 1.33
+
+    /** Places of words in a box as wide as its column (Slack, Discord): a short message leaves most of it empty, and short or
+     *  long it is always the same width. Such an app puts everybody at the left, so no place says who wrote. */
+    private fun filled(lines: List<Line>, screenW: Int): Set<Pair<Int, Int>> =
+        lines.filter { it.text.width > screenW * 0.4 }.groupBy { it.text.left to it.text.right }.filterValues { same ->
+            same.size > 1 && same.maxOf { it.letters } > same.minOf { it.letters } * 1.5 &&
+                same.any { it.letters * it.text.height * 0.4 < it.text.width * 0.5 }        // a letter is about 0.4 of its line's height
+        }.keys
+    fun oneSided(lines: List<Line>, screenW: Int): Boolean = filled(lines, screenW).isNotEmpty()
+
+    /** Who wrote each line. The outermost box that is clearly on a side decides (the bubble or its row); a full-width row and
+     *  anything as tall as a list say nothing. Else the words' own place, then [settle].
+     *
+     *  A box is only believed when it is wrapped around its message. With the other person's photo beside their messages, those sit
+     *  in a column from the photo to the right edge, which looks like the user's side however short the message is. Such a
+     *  column gives itself away: its words sit at its other end, messages of different widths all have the very same box, or a
+     *  photo stands beside it. */
+    fun place(lines: List<Line>, screenW: Int, screenH: Int): List<Boolean?> {
+        fun side(b: Box) = if (b.width <= 0 || b.height > screenH * 0.45) null else of(b.left, b.right, screenW)
+        fun at(b: Box) = b.left to b.right
+        val all = lines.flatMap { it.around }.filter { side(it.box) != null }
+        val columns = all.groupBy { at(it.box) }.filterValues { same ->
+            same.any { f -> of(f.left, f.right, screenW) == side(f.box)?.not() } ||
+                same.maxOf { it.right - it.left } - same.minOf { it.right - it.left } > screenW * 0.1
+        }.keys
+        val filled = filled(lines, screenW)
+        /** It starts where a photo's column does, and its words end well short of it: not wrapped around them. */
+        fun loose(f: Frame) = side(f.box) == true && f.box.left < screenW * 0.15 &&
+            f.box.right - f.right > f.left - f.box.left + screenW * 0.05
+        return settle(lines.map { l ->
+            val own = if (at(l.text) in filled) null else of(l.text.left, l.text.right, screenW)
+            val side = l.around.firstNotNullOfOrNull { f -> if (at(f.box) in columns || at(f.box) in filled || loose(f)) null else side(f.box) } ?: own
+            // a photo at the left: not the user's, unless the words fill the width as they do where everybody has a photo
+            Triple(if (!l.photo || at(l.text) in filled || side == false) side else if (own == true) null else false, l.text.left, l.text.right)
+        }, screenW, filled.isNotEmpty())
+    }
 
     /** Second look at the lines still unclear: the other person's messages all start at one left edge, so a line that starts
      *  there is theirs and one that starts well to its right is the user's. A line in the middle (a date, "Missed call")
-     *  stays unclear. [lines]: each one's side so far and its text's left and right. */
-    fun settle(lines: List<Triple<Boolean?, Int, Int>>, screenW: Int): List<Boolean?> {
+     *  stays unclear. [lines]: each one's side so far and its text's left and right. [oneSided]: the app puts everybody's
+     *  messages at the same edge, so it says nothing. */
+    fun settle(lines: List<Triple<Boolean?, Int, Int>>, screenW: Int, oneSided: Boolean = false): List<Boolean?> {
+        if (oneSided) return lines.map { it.first }
         val edge = lines.filter { it.first == false }.minOfOrNull { it.second }
         return lines.map { (side, left, right) ->
             when {
