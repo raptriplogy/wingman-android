@@ -33,6 +33,7 @@ class WingmanApp : Application() {
         com.wingman.app.core.Referral.readInstallReferrer(this)    // a friend's code from the Play Store link, read once
         com.wingman.app.core.ChatHistory.init(this)
         com.wingman.app.core.Memory.init(this)            // after ChatHistory: its daily prune trims old saved chats too
+        com.wingman.app.core.Coach.init(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(

@@ -26,9 +26,10 @@ import com.wingman.app.core.Voxtale
 import kotlinx.coroutines.launch
 
 /**
- * Wingman's main screen, made for people who won't read. Three tabs in a bottom bar:
+ * Wingman's main screen, made for people who won't read. Four tabs in a bottom bar:
  *  - Home ([HomePage]): one card that says whether Wingman works, with the one button that fixes it; replies left today;
  *    and only the setup that still needs doing.
+ *  - Ask ([AskPage]): questions about a chat they are stuck on, answered (only where the server has it).
  *  - Auto-reply ([AwayPage]): the switch, what it is doing right now, and how it should reply.
  *  - Settings ([SettingsPage]): account, replies, the bubble, chat memory and help, as plain rows.
  * This class owns the bar, the refreshes on resume and the few actions more than one tab needs.
@@ -36,13 +37,16 @@ import kotlinx.coroutines.launch
 class HomeActivity : AppCompatActivity() {
 
     private var home: HomePage? = null
+    private var ask: AskPage? = null
     private var away: AwayPage? = null
     private var settings: SettingsPage? = null
     private lateinit var nav: BottomNavigationView
     private val pageViews = mutableMapOf<Int, View>()
     private val idHome = View.generateViewId()
+    private val idAsk = View.generateViewId()
     private val idAway = View.generateViewId()
     private val idSettings = View.generateViewId()
+    private val tabs = listOf(idHome, idAsk, idAway, idSettings)
 
     /** The plan is being asked for right now / the last ask didn't get through (no internet). */
     var planLoading = false; private set
@@ -85,6 +89,7 @@ class HomeActivity : AppCompatActivity() {
         root.addView(pages, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         home = HomePage(this).also { pageViews[idHome] = scroller(it.content) }
+        ask = AskPage(this).also { pageViews[idAsk] = scroller(it.content) }
         away = AwayPage(this).also { pageViews[idAway] = scroller(it.content) }
         settings = SettingsPage(this).also { pageViews[idSettings] = scroller(it.content) }
         pageViews.values.forEach { pages.addView(it, FrameLayout.LayoutParams(-1, -1)) }
@@ -94,8 +99,9 @@ class HomeActivity : AppCompatActivity() {
             val on = pal.navOn; val off = pal.textDim
             val colors = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(on, off))
             menu.add(0, idHome, 0, "Home").icon = IconDrawable(context, Icon.HOME, off)
-            menu.add(0, idAway, 1, "Auto-reply").icon = IconDrawable(context, Icon.REPLY, off)
-            menu.add(0, idSettings, 2, "Settings").icon = IconDrawable(context, Icon.SLIDERS, off)
+            menu.add(0, idAsk, 1, "Ask").icon = IconDrawable(context, Icon.ASK, off)
+            menu.add(0, idAway, 2, "Auto-reply").icon = IconDrawable(context, Icon.REPLY, off)
+            menu.add(0, idSettings, 3, "Settings").icon = IconDrawable(context, Icon.SLIDERS, off)
             itemIconTintList = colors
             itemTextColor = colors
             itemActiveIndicatorColor = ColorStateList.valueOf(pal.navIndicator)
@@ -121,8 +127,9 @@ class HomeActivity : AppCompatActivity() {
             v.setPadding(bars.left, bars.top, bars.right, if (ime > 0) ime else 0)
             insets
         }
-        val start = savedInstanceState?.getInt("tab", 0) ?: 0
-        nav.selectedItemId = listOf(idHome, idAway, idSettings)[start.coerceIn(0, 2)]
+        showAskTab()
+        val start = tabs[(savedInstanceState?.getInt("tab", 0) ?: 0).coerceIn(tabs.indices)]
+        nav.selectedItemId = if (start == idAsk && !Prefs.chatOn) idHome else start
         show(nav.selectedItemId)
     }
 
@@ -138,11 +145,19 @@ class HomeActivity : AppCompatActivity() {
         home?.onShown(id == idHome)
     }
 
+    /** The Ask tab is there only where the server has Ask Wingman. */
+    private fun showAskTab() {
+        val item = nav.menu.findItem(idAsk)
+        if (item.isVisible == Prefs.chatOn) return
+        if (!Prefs.chatOn && nav.selectedItemId == idAsk) nav.selectedItemId = idHome
+        item.isVisible = Prefs.chatOn
+    }
+
     fun openAutoReplyTab() { nav.selectedItemId = idAway }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        if (::nav.isInitialized) outState.putInt("tab", listOf(idHome, idAway, idSettings).indexOf(nav.selectedItemId))
+        if (::nav.isInitialized) outState.putInt("tab", tabs.indexOf(nav.selectedItemId))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -237,12 +252,14 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
-    /** Redraws all three tabs from what the phone and the last server answer say. */
+    /** Redraws all the tabs from what the phone and the last server answer say. */
     fun refresh() {
         if (home == null || isDestroyed) return
         // A plan that no longer includes auto-reply switches it off (only once the server has actually answered).
         if (Prefs.awayEnabled && !Prefs.awayAllowed() && Prefs.planName.isNotEmpty()) Prefs.awayEnabled = false
+        if (::nav.isInitialized) showAskTab()
         home?.refresh()
+        ask?.refresh()
         away?.refresh()
         settings?.refresh()
         if (::nav.isInitialized) home?.onShown(nav.selectedItemId == idHome)

@@ -58,7 +58,7 @@ class HomePage(private val a: HomeActivity) {
     private val meterFill: View
     private val meterRest: View
     private val repliesNote: TextView
-    private val welcomeRow: LinearLayout // a guest's "+50  Get 50 more replies, free"
+    private val welcomeRow: LinearLayout // a guest's "+N  Get N more replies, free", only while the server gives a bonus
     private val signInMain: Button
     private val signInSoft: Button
     private val retry: Button
@@ -233,7 +233,7 @@ class HomePage(private val a: HomeActivity) {
 
         // ------------------------------------------------------------ 4. the extras, one tap away
         val g = c.group(16)
-        inviteRow = g.row("Invite friends, earn replies", "25 free replies for each friend who uses Wingman") {
+        inviteRow = g.row("Invite friends, earn replies", "10 free replies for each friend who uses Wingman") {
             a.startActivity(Intent(a, RewardsActivity::class.java))
         }
         styleRow = g.row("Sound like me") { a.startActivity(Intent(a, StyleActivity::class.java)) }
@@ -509,7 +509,7 @@ class HomePage(private val a: HomeActivity) {
             !known && a.planChecking -> ""
             !known -> "Check your internet, then try again."
             guest && left > 0 -> "Free to try, no account needed."
-            guest -> "You've used your free replies." + (if (Prefs.welcomeReplies > 0) " Sign in to get ${Prefs.welcomeReplies} more, free." else " Sign in to keep going, it's free.")
+            guest -> "You've used your free replies." + (if (Prefs.welcomeReplies > 0) " Sign in to get ${Prefs.welcomeReplies} more, free." else " Sign in to recharge and keep going.")
             Prefs.balance > 0 -> "${Prefs.balance} recharged" + (if (Prefs.freeLeft > 0) " + ${Prefs.freeLeft} free today" else "") +
                 (if (Prefs.balance <= Prefs.auto().optInt("threshold", 50) && !Prefs.auto().optBoolean("enabled")) ". Running low." else "")
             Prefs.freeLeft > 0 -> "${Prefs.freeLeft} free today. Recharge for more."
@@ -519,7 +519,7 @@ class HomePage(private val a: HomeActivity) {
 
         // One button: sign in (loud once the free tries are used up), try again when offline, or the way to the plans.
         val outOfTries = guest && left == 0
-        welcomeRow.visibility = if (!signedIn && guest && known && left > 0) View.VISIBLE else View.GONE
+        welcomeRow.visibility = if (!signedIn && guest && known && left > 0 && Prefs.welcomeReplies > 0) View.VISIBLE else View.GONE
         (welcomeRow.findViewWithTag<TextView>("badge")).text = if (Prefs.welcomeReplies > 0) "+${Prefs.welcomeReplies}" else "+"
         (welcomeRow.findViewWithTag<TextView>("title")).text =
             if (Prefs.welcomeReplies > 0) "Get ${Prefs.welcomeReplies} more replies, free" else "Get more replies, free"

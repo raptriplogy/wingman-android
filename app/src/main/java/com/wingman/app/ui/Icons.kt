@@ -14,7 +14,7 @@ import android.graphics.drawable.Drawable
 import android.view.animation.DecelerateInterpolator
 
 /** Wingman's icons: drawn in code on a 24-unit grid, one stroke weight, so they stay crisp and take any colour. */
-enum class Icon { HOME, REPLY, SLIDERS, CHEVRON, BACK, CHECK, WARN, SPARK, LOCK, DOWN, SEND, CLOSE, REFRESH, CAMERA, FLAG, PEN }
+enum class Icon { HOME, REPLY, SLIDERS, CHEVRON, BACK, CHECK, WARN, SPARK, LOCK, DOWN, SEND, CLOSE, REFRESH, CAMERA, FLAG, PEN, ASK, COPY, MORE, PHOTO }
 
 /** The brand's four-point ✦, centred on ([cx], [cy]) with tips [r] away. */
 fun sparkPath(cx: Float, cy: Float, r: Float): Path {
@@ -125,6 +125,11 @@ class IconDrawable(ctx: Context, private val icon: Icon, private var color: Int,
                 path.moveTo(8.5f, 7.5f); path.lineTo(10f, 4.8f); path.lineTo(14f, 4.8f); path.lineTo(15.5f, 7.5f)
                 c.drawPath(path, stroke); c.drawCircle(12f, 13.4f, 3.3f, stroke)
             }
+            Icon.PHOTO -> {
+                r.set(4f, 4.5f, 20f, 19.5f); path.addRoundRect(r, 3f, 3f, Path.Direction.CW)
+                path.moveTo(4.4f, 16.4f); path.lineTo(9f, 11.8f); path.lineTo(13f, 15.8f); path.lineTo(15.4f, 13.6f); path.lineTo(19.6f, 17.4f)
+                c.drawPath(path, stroke); c.drawCircle(15.2f, 9f, 1.4f, fill)
+            }
             Icon.FLAG -> {
                 path.moveTo(6f, 20.5f); path.lineTo(6f, 4.5f)
                 path.moveTo(6f, 5f); path.lineTo(18.5f, 5f); path.lineTo(15.5f, 9.2f); path.lineTo(18.5f, 13.4f); path.lineTo(6f, 13.4f)
@@ -136,6 +141,31 @@ class IconDrawable(ctx: Context, private val icon: Icon, private var color: Int,
                 path.moveTo(13.6f, 7.4f); path.lineTo(16.6f, 10.4f)
                 c.drawPath(path, stroke)
             }
+            Icon.ASK -> {
+                // the bubble again, with a question in it
+                path.moveTo(7.5f, 4f); path.lineTo(16.5f, 4f)
+                r.set(12.5f, 4f, 20.5f, 12f); path.arcTo(r, -90f, 90f)
+                path.lineTo(20.5f, 13f)
+                r.set(12.5f, 9f, 20.5f, 17f); path.arcTo(r, 0f, 90f)
+                path.lineTo(12f, 17f); path.lineTo(7.4f, 21f); path.lineTo(7.5f, 17f)
+                r.set(3.5f, 9f, 11.5f, 17f); path.arcTo(r, 90f, 90f)
+                path.lineTo(3.5f, 8f)
+                r.set(3.5f, 4f, 11.5f, 12f); path.arcTo(r, 180f, 90f)
+                path.close()
+                path.moveTo(9.9f, 8.7f)
+                path.cubicTo(9.9f, 6.3f, 14.1f, 6.3f, 14.1f, 8.8f)
+                path.cubicTo(14.1f, 10.3f, 12f, 10.3f, 12f, 11.7f)
+                c.drawPath(path, stroke); c.drawCircle(12f, 14.2f, 1.05f, fill)
+            }
+            Icon.COPY -> {
+                r.set(8.5f, 8.5f, 19.5f, 19.5f); path.addRoundRect(r, 2.4f, 2.4f, Path.Direction.CW)
+                path.moveTo(5.6f, 15f)
+                r.set(4.5f, 4.5f, 9.3f, 9.3f)
+                path.lineTo(4.5f, 13.4f); path.lineTo(4.5f, 6.9f); path.arcTo(r, 180f, 90f)
+                path.lineTo(13.4f, 4.5f); path.lineTo(15f, 5.6f)
+                c.drawPath(path, stroke)
+            }
+            Icon.MORE -> { c.drawCircle(12f, 5.5f, 1.7f, fill); c.drawCircle(12f, 12f, 1.7f, fill); c.drawCircle(12f, 18.5f, 1.7f, fill) }
             Icon.DOWN -> {
                 path.moveTo(12f, 4f); path.lineTo(12f, 14.8f)
                 path.moveTo(7.2f, 10.2f); path.lineTo(12f, 15f); path.lineTo(16.8f, 10.2f)

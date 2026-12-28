@@ -412,13 +412,13 @@ object WingmanPanel {
                 setMood(null)
                 if (b.getString("need") == "signin") {
                     val welcome = b.getInt("welcome", 0)
-                    message("You've used your free replies. Sign in" + (if (welcome > 0) " and get $welcome more, free." else " to keep going, it's free."),
+                    message("You've used your free replies. Sign in" + (if (welcome > 0) " and get $welcome more, free." else " to recharge and keep going."),
                         "Sign in with Google") { WingmanUpdate.signIn(c); close() }
                 } else if (b.getString("need") == "limit") {
                     // out of replies: Recharge, and (when the server has it) inviting friends for free ones
                     fun open(screen: String) { WingmanBridge.ask(c, WingmanBridge.OPEN, Bundle().apply { putString("screen", screen) }) {} }
                     // Recharge opens the packs and Play's payment sheet right over the chat
-                    if (b.getBoolean("rewards")) message(err, "Recharge", { open("buy"); close() }, "Earn 25 free: invite friends", { open("rewards") })
+                    if (b.getBoolean("rewards")) message(err, "Recharge", { open("buy"); close() }, "Earn 10 free: invite friends", { open("rewards") })
                     else message(err, "Recharge") { open("buy"); close() }
                 } else message(err, "Try again") { load(true) }
                 return

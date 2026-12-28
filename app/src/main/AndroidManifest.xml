@@ -149,6 +149,16 @@
             android:name=".ui.KnowsActivity"
             android:exported="false" />
 
+        <!-- Ask Wingman: one chat with the coach, and what it remembers of it (core/Coach) -->
+        <activity
+            android:name=".ui.CoachActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.CoachMemoryActivity"
+            android:exported="false" />
+
         <activity
             android:name=".ui.AwayOptionsActivity"
             android:exported="false"

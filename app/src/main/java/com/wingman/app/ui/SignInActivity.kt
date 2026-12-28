@@ -43,7 +43,7 @@ class SignInActivity : AppCompatActivity() {
         col.h1("Sign in")
         // Home's "Continue with Google" lands here and opens Google's account sheet straight away; email stays below.
         if (intent.getBooleanExtra(EXTRA_GOOGLE, false) && savedInstanceState == null) col.post { google() }
-        col.body("It's free, and you get more free replies. One tap with Google, or we email you a code.")
+        col.body("Signing in is free. One tap with Google, or we email you a code.")
 
         // ------------------------------------------------------------ 1. Google, or the email
         stepEmail = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

@@ -30,6 +30,12 @@ class NeedUpdate(message: String) : AiException(message)
 /** The server couldn't be reached (no internet, a timeout). */
 class NetworkError(message: String) : AiException(message)
 
+/** Ask Wingman: this message's id can't be used again (answered and paid for, but the answer is lost): send it with a new one. */
+class NewIdNeeded : AiException("Please send that message again.")
+
+/** Ask Wingman: an earlier try of this message is still being answered. */
+private class StillWriting : AiException("Wingman is still answering that one.")
+
 /** The guest pass is no longer valid (a newer one was made for this phone): get a new one and try again. */
 private class GuestExpired : AiException("guest pass expired")
 
@@ -89,24 +95,26 @@ object Voxtale {
 
     /** Trades the emailed code for a session and keeps it on this phone. */
     suspend fun verify(email: String, code: String) = withContext(Dispatchers.IO) {
-        post("/wingman/auth/verify", JSONObject().put("email", email.trim()).put("code", code.trim())).use { keepSession(it) }
-        Prefs.voxtaleEmail = email.trim().lowercase()
+        post("/wingman/auth/verify", JSONObject().put("email", email.trim()).put("code", code.trim())).use { keepSession(it, email.trim().lowercase()) }
         runCatching { refreshPlanNow() }   // also tells the server this phone's guest replies are over
         Unit
     }
 
     /** Trades a Google ID token (core/GoogleSignIn) for a session. A new account needs [over18] = true. */
     suspend fun signInWithGoogle(idToken: String, over18: Boolean) = withContext(Dispatchers.IO) {
-        post("/wingman/auth/google", JSONObject().put("credential", idToken).put("age_attested", over18)).use { keepSession(it) }
-        runCatching { refreshPlanNow() }   // fills in the email (/wingman/me) and ends this phone's guest replies
+        post("/wingman/auth/google", JSONObject().put("credential", idToken).put("age_attested", over18)).use {
+            keepSession(it, runCatching { JSONObject(it.body?.string().orEmpty()).optString("email") }.getOrDefault(""))
+        }
+        runCatching { refreshPlanNow() }   // the plan, the email from an older server (/wingman/me), and it ends this phone's guest replies
         Unit
     }
 
-    private fun keepSession(resp: okhttp3.Response) {
+    private fun keepSession(resp: okhttp3.Response, email: String) {
         val session = resp.headers("Set-Cookie").firstNotNullOfOrNull { c ->
             c.substringBefore(';').takeIf { it.startsWith("$COOKIE=") }?.substringAfter('=')
         }
         if (session.isNullOrBlank()) throw AiException("Signed in, but no session came back. Please try again.")
+        Prefs.voxtaleEmail = email              // first: Ask Wingman's chats are kept apart by it, and never shown to the next account
         Prefs.voxtaleSession = session
     }
 
@@ -133,6 +141,7 @@ object Voxtale {
 
     private fun refreshPlanNow() {
         if (!signedIn() && Prefs.wingmanGuest.isBlank()) guestToken()
+        val session = Prefs.voxtaleSession
         val o = try {
             send("/wingman/me", null, "GET").use { JSONObject(it.body?.string().orEmpty()) }
         } catch (e: GuestExpired) {
@@ -158,8 +167,11 @@ object Voxtale {
         Prefs.planGift = o.optBoolean("gift", false)
         Prefs.giftReason = if (o.isNull("gift_reason")) "" else o.optString("gift_reason")
         Prefs.rewardsOn = o.optBoolean("referrals", false)
+        Prefs.chatOn = o.optBoolean("chat", false)
+        Prefs.chatPicturesOn = o.optBoolean("chat_pictures", false)
+        Prefs.chatPictureCost = o.optInt("chat_picture_cost", 2)
         noteUpdateGate(o)
-        o.optString("email").takeIf { it.isNotBlank() && signedIn() }?.let { Prefs.voxtaleEmail = it }   // a Google sign-in learns it here
+        o.optString("email").takeIf { it.isNotBlank() && signedIn() && Prefs.voxtaleSession == session }?.let { Prefs.voxtaleEmail = it }   // a Google sign-in learns it here
     }
 
     // ---------------------------------------------------------------- invite friends
@@ -245,13 +257,52 @@ object Voxtale {
     suspend fun signOut() = withContext(Dispatchers.IO) {
         runCatching { post("/wingman/auth/logout", JSONObject()).close() }
         Prefs.voxtaleSession = ""
+        Prefs.voxtaleEmail = ""
     }
 
     /** Deletes the Wingman account on the server (DELETE /wingman/account) and forgets it on this phone. */
-    suspend fun deleteAccount() = withContext(Dispatchers.IO) {
+    suspend fun deleteAccount() = withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {     // to the end, even if its screen closes
         post("/wingman/account", JSONObject(), method = "DELETE").close()
+        withContext(Dispatchers.Main) { Coach.store.deleteAccount(Prefs.voxtaleEmail) }
         Prefs.voxtaleSession = ""
         Prefs.voxtaleEmail = ""
+    }
+
+    // ---------------------------------------------------------------- Ask Wingman (core/Coach)
+
+    /** One message to Ask Wingman (POST /wingman/chat). Its id makes asking again safe: after a dropped connection the
+     *  same answer comes back, charged once, and while the first try is still being answered this waits for it. */
+    suspend fun chat(body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
+        val session = Prefs.voxtaleSession
+        val until = System.currentTimeMillis() + 120_000
+        var blips = 0
+        while (true) {
+            // signed out, or in as somebody else, while waiting: never charge that account for it
+            if (session.isBlank() || Prefs.voxtaleSession != session) throw NeedSignIn("Sign in to ask Wingman.")
+            try {
+                val o = post("/wingman/chat", body).use { JSONObject(it.body?.string().orEmpty()) }
+                if (Prefs.voxtaleSession == session && o.has("balance")) {
+                    Prefs.balance = o.optInt("balance", Prefs.balance)
+                    Prefs.planLeft = Prefs.balance + Prefs.freeLeft
+                }
+                return@withContext o
+            } catch (e: StillWriting) {
+                if (System.currentTimeMillis() > until) throw AiException("Wingman took too long. Try again.")
+                kotlinx.coroutines.delay(2_000)
+            } catch (e: java.net.UnknownHostException) {
+                throw NetworkError("No internet. Your message is kept here.")
+            } catch (e: java.io.IOException) {
+                if (++blips > 2 || System.currentTimeMillis() > until) throw NetworkError("Couldn't reach Wingman. Your message is kept here.")
+                kotlinx.coroutines.delay(1_000L * blips)
+            } catch (e: org.json.JSONException) {
+                throw AiException("Wingman's answer didn't arrive whole. Try again.")
+            } catch (e: AiException) {
+                if (e is NeedSignIn && Prefs.voxtaleSession == session) Prefs.voxtaleSession = ""     // the server no longer knows this sign-in
+                if (Prefs.voxtaleSession.isBlank()) throw NeedSignIn("You've been signed out. Sign in and try again.")
+                throw e
+            }
+        }
+        @Suppress("UNREACHABLE_CODE") throw AiException("")
     }
 
     /** "Send feedback" in Settings (POST /wingman/feedback). */
@@ -372,9 +423,13 @@ object Voxtale {
             "signin" -> { Prefs.planLeft = 0; throw NeedSignIn("$detail Open Wingman to sign in.") }
             "pro" -> { Prefs.planAway = false; throw NeedPro(detail) }
             "age" -> throw NeedAge(detail)
+            "wait" -> throw StillWriting()
+            "new_id" -> throw NewIdNeeded()
             "limit", "recharge" -> {
-                Prefs.planLeft = 0
-                if (need == "recharge") Prefs.balance = 0
+                // some replies left, only too few for what was asked (screenshots in Ask Wingman): the keyboard can still use them
+                val has = resp.header("X-Wingman-Balance")?.toIntOrNull()
+                Prefs.planLeft = if (has == null) 0 else has + Prefs.freeLeft
+                if (need == "recharge") Prefs.balance = has ?: 0
                 throw LimitHit(detail.ifBlank { "You've used today's replies." })
             }
         }

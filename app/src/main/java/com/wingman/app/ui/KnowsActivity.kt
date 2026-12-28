@@ -6,6 +6,7 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.wingman.app.core.ChatHistory
+import com.wingman.app.core.Coach
 import com.wingman.app.core.Memory
 import com.wingman.app.core.Prefs
 import java.text.DateFormat
@@ -50,11 +51,14 @@ class KnowsActivity : AppCompatActivity() {
                 "Forget") { ChatHistory.clearAll(); toast("Forgotten"); refresh() }
         }
 
+        if (Prefs.chatOn) col.note("Ask Wingman keeps its own notes for each chat: open the chat, then its menu.")
         g = col.group(top = 24)
         g.row("Erase everything Wingman learned", chevron = false, color = Design.dangerText(this)) {
-            confirm("Erase everything?", "Your saved messages, what you pick and the saved chats are deleted from this phone. " +
+            confirm("Erase everything?", "Your saved messages, what you pick, the saved chats and your Ask Wingman chats are deleted from this phone. " +
                 "Your \"Sound like me\" profile stays (change it there).", "Erase") {
-                Memory.eraseAll(); toast("Erased"); refresh()
+                Memory.eraseAll(); Coach.store.eraseAll()
+                Prefs.raw().edit().remove("reports").apply()        // copies of reported replies (core/Reports)
+                toast("Erased"); refresh()
             }
         }
         refresh()

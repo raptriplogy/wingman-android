@@ -68,6 +68,12 @@ object Prefs {
     // ---- invite friends (core/Referral, ui/RewardsActivity)
     /** The server has the Rewards page (/wingman/me "referrals"); off on older servers, so nothing shows. */
     var rewardsOn: Boolean get() = b("rewardsOn", false); set(v) = pb("rewardsOn", v)
+    /** The server has Ask Wingman (/wingman/me "chat"); off on older servers, so its tab doesn't show. */
+    var chatOn: Boolean get() = b("chatOn", false); set(v) = pb("chatOn", v)
+    /** The server can look at screenshots in Ask Wingman (/wingman/me "chat_pictures"); an older one would ignore them and still charge. */
+    var chatPicturesOn: Boolean get() = b("chatPicturesOn", false); set(v) = pb("chatPicturesOn", v)
+    /** Replies an answer about screenshots uses (/wingman/me "chat_picture_cost"); one without uses 1. */
+    var chatPictureCost: Int get() = i("chatPictureCost", 2); set(v) = pi("chatPictureCost", v)
     /** The friend's code this phone was installed with (Google Play's install referrer), until it is sent after sign-in. */
     var refCode: String get() = s("refCode", ""); set(v) = ps("refCode", v.trim())
     /** The install referrer has been read (it is read once). */

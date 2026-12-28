@@ -68,8 +68,8 @@ class RewardsActivity : AppCompatActivity() {
 
     private fun render(p: JSONObject) {
         body.removeAllViews()
-        val reward = p.optInt("reward", 25)
-        val friendGets = p.optInt("friend_reward", 20)
+        val reward = p.optInt("reward", 10)
+        val friendGets = p.optInt("friend_reward", 5)
         val cap = p.optInt("cap", 10)
         val rewarded = p.optInt("rewarded")
         val picks = p.optInt("picks", 3)
@@ -153,7 +153,7 @@ class RewardsActivity : AppCompatActivity() {
 
     private fun message(link: String, code: String) =
         "Yaar, yeh try kar. Wingman kisi bhi chat mein reply likh deta hai, Hindi, English ya Hinglish mein. " +
-        "Mere link se install kar, ${page?.optInt("friend_reward", 20) ?: 20} extra free replies milenge: $link (code $code)"
+        "Mere link se install kar, ${page?.optInt("friend_reward", 5) ?: 5} extra free replies milenge: $link (code $code)"
 
     private fun share(link: String, code: String, whatsapp: Boolean) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message(link, code))
@@ -181,7 +181,7 @@ class RewardsActivity : AppCompatActivity() {
         val ladder = p.optJSONArray("ladder")
         val bonus = (0 until (ladder?.length() ?: 0)).map { ladder!!.getJSONObject(it) }.firstOrNull { it.optInt("friends") == n }
             ?.optInt("bonus")
-        val reward = p.optInt("reward", 25)
+        val reward = p.optInt("reward", 10)
         GiftCelebration.celebrate(this, if (bonus != null) "$n friends!" else "A friend joined",
             if (bonus != null) "+${reward + bonus} replies are yours" else "+$reward replies are yours",
             if (bonus != null) "Your friends are using Wingman, so here's $reward for the latest one and a $bonus reply bonus."

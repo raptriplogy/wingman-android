@@ -193,6 +193,8 @@ class Row(val view: LinearLayout, private val titleView: TextView, private val s
     var visible: Boolean
         get() = view.visibility == View.VISIBLE
         set(v) { view.visibility = if (v) View.VISIBLE else View.GONE }
+    /** Title and line under it on one line each, for lists of chats. */
+    fun oneLine() = apply { listOf(titleView, subView).forEach { it.maxLines = 1; it.ellipsize = TextUtils.TruncateAt.END } }
 }
 
 private fun LinearLayout.rowShell(title: String, subtitle: String?, color: Int?): Triple<LinearLayout, TextView, TextView> {

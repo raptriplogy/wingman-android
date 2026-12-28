@@ -140,7 +140,7 @@ class OnboardingActivity : AppCompatActivity() {
             "You're all set",
             if (signedIn) "Tap the Wingman icon above the keys for 3 replies. Or type a note like “politely say no” and tap Wingman: it writes the message."
             else "Tap the Wingman icon above the keys for 3 replies. " +
-                (if (welcome > 0) "Sign in now and get $welcome free replies." else "Sign in now for more free replies."),
+                (if (welcome > 0) "Sign in now and get $welcome free replies." else "Sign in now so you can recharge when they run out."),
             if (signedIn) "Start using Wingman" else "Sign in with Google" + (if (welcome > 0) " (+$welcome free)" else ""), {
                 finishOnboarding()
                 if (!signedIn) startActivity(Intent(this@OnboardingActivity, SignInActivity::class.java).putExtra(SignInActivity.EXTRA_GOOGLE, true))
@@ -155,7 +155,8 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun allSteps(): List<Step> = buildList {
-        val india = com.wingman.app.core.Billing.inIndia(this@OnboardingActivity)
+        val country = com.wingman.app.core.Billing.country(this@OnboardingActivity)
+        val india = country == "IN"
         add(Step(
             "welcome", GuideAnimView.Scene.KEYBOARD_DEMO,
             "Never get stuck on a reply",
@@ -183,12 +184,12 @@ class OnboardingActivity : AppCompatActivity() {
                     .show()
             }
         ))
-        // Hindi and Hinglish verbs change with the speaker ("kar rahi hu" / "kar raha hu"): asked once in India, so a woman's
+        // Hindi and Hinglish verbs change with the speaker ("kar rahi hu" / "kar raha hu"): asked once in India and Pakistan, so a woman's
         // replies never come out as a man's (core/Gender.fix makes sure of it). Elsewhere it stays in Settings.
-        if (india) add(Step(
+        if (india || country == "PK") add(Step(
             "gender", GuideAnimView.Scene.WRITE_AS,
             "How should replies talk about you?",
-            "In Hindi and Hinglish, \"main aa rahi hu\" and \"main aa raha hu\" are different. Pick one so your replies sound like you. You can change it in Settings.",
+            "In ${if (india) "Hindi and Hinglish" else "Urdu and Roman Urdu"}, \"main aa rahi hu\" and \"main aa raha hu\" are different. Pick one so your replies sound like you. You can change it in Settings.",
             "", {},
             isDone = { Prefs.myGender != com.wingman.app.core.Gender.AUTO },
             choices = listOf(

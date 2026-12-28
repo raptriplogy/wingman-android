@@ -70,18 +70,19 @@ object Billing : PurchasesUpdatedListener {
         installer == "com.android.vending"
     } catch (e: Exception) { false }
 
-    /**
-     * Is the buyer in India? Razorpay and rupee prices are only for India: elsewhere the Play build sells through Google
-     * Play alone. Play's own answer (the account's Play country) once it is known, else the SIM's, else the phone's region.
-     */
-    fun inIndia(ctx: Context): Boolean {
+    /** The phone's country ("IN", "PK"): Play's answer (the account's Play country) once it is known, else the SIM's,
+     *  else the phone's region. */
+    fun country(ctx: Context): String {
         val play = Prefs.raw().getString("playCountry", null).orEmpty()
-        if (play.isNotBlank()) return play.equals("IN", ignoreCase = true)
+        if (play.isNotBlank()) return play.uppercase(java.util.Locale.ROOT)
         val sim = try {
             (ctx.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager)?.simCountryIso.orEmpty()
         } catch (e: Exception) { "" }
-        return sim.ifBlank { java.util.Locale.getDefault().country }.equals("IN", ignoreCase = true)
+        return sim.ifBlank { java.util.Locale.getDefault().country }.uppercase(java.util.Locale.ROOT)
     }
+
+    /** Razorpay and rupee prices are only for India: elsewhere the Play build sells through Google Play alone. */
+    fun inIndia(ctx: Context) = country(ctx) == "IN"
 
     /** Play answered, but has no packs for this country (or it never answered): what to tell a buyer outside India. */
     private var noPacks = false

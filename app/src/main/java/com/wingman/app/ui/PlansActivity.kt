@@ -64,9 +64,10 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
         val col = column()
         setScrollContent(col, back = true)
         col.h1("Recharge")
-        col.body("Pay once, use them whenever. A reply counts only when you send or copy one: asking again or closing the bubble is free. Replies last a year from your last recharge.")
+        col.body("Pay once, use them whenever. A reply counts only when you send or copy one: asking again or closing the bubble is free. " +
+            (if (com.wingman.app.core.Prefs.chatOn) "In Ask Wingman, each answer uses 1" + (if (com.wingman.app.core.Prefs.chatPicturesOn) ", or ${com.wingman.app.core.Prefs.chatPictureCost} with screenshots. " else ". ") else "") + "Replies last a year from your last recharge.")
         if (Prefs.rewardsOn && Voxtale.signedIn()) col.group(16).row("Invite friends, earn free replies",
-            "25 free replies for each friend who uses Wingman") { startActivity(Intent(this, RewardsActivity::class.java)) }
+            "10 free replies for each friend who uses Wingman") { startActivity(Intent(this, RewardsActivity::class.java)) }
 
         current = col.card(20)
         current.background = Design.rounded(Design.tint(this), dp(Design.shapes().card).toFloat())

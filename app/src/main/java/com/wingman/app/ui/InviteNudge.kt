@@ -23,7 +23,7 @@ object InviteNudge {
         Prefs.nudgeAt = System.currentTimeMillis()
         MaterialAlertDialogBuilder(a)
             .setTitle("Is Wingman helping?")
-            .setMessage("Share it with a friend. You get 25 free replies for each friend who starts using it, and they get 20 extra.")
+            .setMessage("Share it with a friend. You get 10 free replies for each friend who starts using it, and they get 5 extra.")
             .setPositiveButton("Invite friends") { _, _ -> a.startActivity(Intent(a, RewardsActivity::class.java)) }
             .setNegativeButton("Not now") { _, _ -> Prefs.nudgeNo = Prefs.nudgeNo + 1 }
             .show()
