@@ -153,9 +153,9 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
         // the balance card: what's left, today's free ones, and auto-recharge
         current.visibility = if (Voxtale.signedIn()) View.VISIBLE else View.GONE
         val bal = Prefs.balance
-        currentText.text = (if (bal > 0) "You have $bal replies." else "Your balance is empty.") +
+        currentText.text = (when { bal > 0 -> "You have $bal replies."; bal < 0 -> "Your balance is $bal replies. ${owed(bal)}"; else -> "Your balance is empty." }) +
             (if (Prefs.freeDaily > 0) " Free today: ${Prefs.freeLeft} of ${Prefs.freeDaily}." else "")
-        manageButton.visibility = if (Prefs.paidEver || bal > 0) View.VISIBLE else View.GONE
+        manageButton.visibility = if (Prefs.paidEver || bal != 0) View.VISIBLE else View.GONE
         val a = Prefs.auto()
         autoSwitch?.let { sw ->
             sw.setOnCheckedChangeListener(null)
@@ -203,10 +203,7 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
             if (items == null) { toast("Couldn't load your history. Try again."); return@launch }
             val lines = (0 until items.length()).map { items.getJSONObject(it) }.joinToString("\n") { o ->
                 val day = android.text.format.DateFormat.format("d MMM", (o.optDouble("created_at") * 1000).toLong())
-                val what = when (o.optString("kind")) {
-                    "purchase" -> "Recharge"; "auto" -> "Auto-recharge"; "welcome" -> "Welcome replies"; "grant" -> "Gift"; "referral" -> "Friend reward"
-                    "usage" -> "Used"; "clawback" -> "Refunded"; "expire" -> "Lapsed"; else -> o.optString("kind")
-                }
+                val what = historyLabel(o.optString("kind"), o.optString("ref"))
                 val d = o.optInt("delta")
                 "$day  ·  $what  ${if (d > 0) "+$d" else "$d"}"
             }.ifEmpty { "Nothing yet." }

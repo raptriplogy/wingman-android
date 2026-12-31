@@ -427,9 +427,11 @@ object Voxtale {
             "new_id" -> throw NewIdNeeded()
             "limit", "recharge" -> {
                 // some replies left, only too few for what was asked (screenshots in Ask Wingman): the keyboard can still use them
+                // no number means none left; a balance already below zero stays as it was
                 val has = resp.header("X-Wingman-Balance")?.toIntOrNull()
-                Prefs.planLeft = if (has == null) 0 else has + Prefs.freeLeft
-                if (need == "recharge") Prefs.balance = has ?: 0
+                val below = if (need == "recharge") minOf(Prefs.balance, 0) else 0
+                Prefs.planLeft = if (has == null) below else has + Prefs.freeLeft
+                if (need == "recharge") Prefs.balance = has ?: below
                 throw LimitHit(detail.ifBlank { "You've used today's replies." })
             }
         }

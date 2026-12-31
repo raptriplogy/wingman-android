@@ -469,9 +469,10 @@ class HomePage(private val a: HomeActivity) {
     private fun renderReplies() {
         val signedIn = Voxtale.signedIn()
         val plan = Prefs.planName
-        val left = maxOf(Prefs.planLeft, 0)
         val known = plan.isNotEmpty()
         val guest = plan == "guest"
+        // a balance can be below zero (free replies taken twice on one phone were taken back): shown as it is
+        val left = if (guest) maxOf(Prefs.planLeft, 0) else Prefs.planLeft
         // signed in: one number, the balance plus today's free replies (no "of": there is no daily allowance any more)
         val limit = if (guest) Prefs.planLimit else 0
 
@@ -513,6 +514,7 @@ class HomePage(private val a: HomeActivity) {
             Prefs.balance > 0 -> "${Prefs.balance} recharged" + (if (Prefs.freeLeft > 0) " + ${Prefs.freeLeft} free today" else "") +
                 (if (Prefs.balance <= Prefs.auto().optInt("threshold", 50) && !Prefs.auto().optBoolean("enabled")) ". Running low." else "")
             Prefs.freeLeft > 0 -> "${Prefs.freeLeft} free today. Recharge for more."
+            left < 0 -> "Out of replies. ${owed(left)}"
             else -> "Out of replies. Recharge to keep going" + (if (Prefs.freeDaily > 0) ", or ${Prefs.freeDaily} free ones come back at 5:30 am." else ".")
         }
         repliesNote.visibility = if (repliesNote.text.isEmpty()) View.GONE else View.VISIBLE
@@ -523,13 +525,24 @@ class HomePage(private val a: HomeActivity) {
         (welcomeRow.findViewWithTag<TextView>("badge")).text = if (Prefs.welcomeReplies > 0) "+${Prefs.welcomeReplies}" else "+"
         (welcomeRow.findViewWithTag<TextView>("title")).text =
             if (Prefs.welcomeReplies > 0) "Get ${Prefs.welcomeReplies} more replies, free" else "Get more replies, free"
-        repliesBig.setTextColor(if (outOfTries) Design.dangerText(a) else Design.text(a))
+        repliesBig.setTextColor(if (outOfTries || (known && left < 0)) Design.dangerText(a) else Design.text(a))
         signInMain.visibility = if (!signedIn && outOfTries) View.VISIBLE else View.GONE
         signInSoft.visibility = if (!signedIn && known && !outOfTries) View.VISIBLE else View.GONE
         retry.visibility = if (!known && !a.planChecking) View.VISIBLE else View.GONE
         moreReplies.visibility = if (signedIn && known) View.VISIBLE else View.GONE
         moreReplies.text = "Recharge"
     }
+}
+
+/** Why a balance is below zero (the only way it gets there) and what that means for the next recharge, said before anyone pays. */
+internal fun owed(balance: Int): String = "Free replies are given once per phone. This phone had already had them on another account, so the second set was taken back. " +
+    (if (balance == -1) "1 reply" else "${-balance} replies") + " will come off your next recharge."
+
+/** A line of the purchase history. A clawback is a refunded pack, or free replies taken twice on one phone (its ref says so). */
+internal fun historyLabel(kind: String, ref: String): String = when (kind) {
+    "purchase" -> "Recharge"; "auto" -> "Auto-recharge"; "welcome" -> "Welcome replies"; "grant" -> "Gift"; "referral" -> "Friend reward"
+    "clawback" -> if (ref.endsWith("same-phone")) "Taken back: this phone already had its free replies" else "Refunded"
+    "usage" -> "Used"; "expire" -> "Lapsed"; else -> kind
 }
 
 /** Home's background card is done with: while neither auto-reply nor the bubble is on (the keyboard is kept running by Android

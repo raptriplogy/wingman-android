@@ -37,6 +37,8 @@
 
     <application
         android:name=".WingmanApp"
+        android:appComponentFactory="com.wingman.app.StartFactory"
+        tools:replace="android:appComponentFactory"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"

@@ -185,7 +185,7 @@ class SettingsPage(private val a: HomeActivity) {
             .joinToString("") { ", " + it.replaceFirstChar(Char::uppercase) } +
             ". Hinglish and Banglish words come up as you type in English; 🌐 switches to Hindi, Bengali or Vietnamese"
         val signedIn = Voxtale.signedIn()
-        val left = maxOf(Prefs.planLeft, 0)
+        val left = if (Prefs.planName == "guest") maxOf(Prefs.planLeft, 0) else Prefs.planLeft    // a balance can be below zero
         account.title = if (signedIn) Prefs.voxtaleEmail.ifBlank { "Signed in" } else "Not signed in"
         signIn.visible = !signedIn
         account.subtitle = when {

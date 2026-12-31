@@ -3,6 +3,10 @@ package com.wingman.app
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import com.wingman.app.core.Prefs
 import com.wingman.app.ui.Design
 import com.wingman.app.ui.Looks
@@ -10,8 +14,22 @@ import com.wingman.app.ui.Looks
 class WingmanApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        app = this
         helium314.keyboard.latin.App.init(this)     // the Wingman Keyboard (HeliBoard) starts with the app
-        Prefs.init(this)
+        // After a restart the keyboard is needed to type the phone's password, before the phone opens Wingman's own storage
+        if (!start()) registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) { if (start()) unregisterReceiver(this) }
+        }, IntentFilter(Intent.ACTION_USER_UNLOCKED))
+    }
+
+    private var started = false
+
+    /** Everything but the keyboard, once. False while the phone hasn't been unlocked since it restarted: only the keyboard
+     *  can run then. Called again when it is unlocked, or by [StartFactory] if a screen or service of Wingman's comes first. */
+    fun start(): Boolean {
+        if (started) return true
+        try { Prefs.init(this) } catch (_: IllegalStateException) { return false }     // its storage is still locked
+        started = true
         com.wingman.app.assist.AssistGestureActivity.enableIfNeeded(this)
         // Play Store copy or sideloaded APK: crash reports carry it (Wingman has no analytics since 8 Dec 2026; active users
         // are counted on the server from reply requests)
@@ -50,6 +68,7 @@ class WingmanApp : Application() {
             NotificationChannel(CHANNEL_BUBBLE, "Bubble hidden", NotificationManager.IMPORTANCE_LOW)
                 .apply { description = "A quiet reminder, with a button to bring the Wingman bubble back, while you have it hidden"; setShowBadge(false) }
         )
+        return true
     }
 
     /**
@@ -73,6 +92,9 @@ class WingmanApp : Application() {
     }
 
     companion object {
+        /** The running app; null before it starts. */
+        var app: WingmanApp? = null
+            private set
         const val CHANNEL_BUBBLE = "bubble"
         const val CHANNEL_URGENT = "urgent"
         const val CHANNEL_UPDATES = "updates"
