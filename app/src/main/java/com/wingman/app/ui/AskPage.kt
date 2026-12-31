@@ -74,7 +74,7 @@ class AskPage(private val a: HomeActivity) {
         signedOut.visibility = if (inside) View.GONE else View.VISIBLE
         signedIn.visibility = if (inside) View.VISIBLE else View.GONE
         if (!inside) { drawn = ""; return }
-        price.text = "An answer about screenshots uses ${Prefs.chatPictureCost} replies, any other 1."
+        price.text = if (Prefs.chatPictureCost > 1) "An answer about screenshots uses ${Prefs.chatPictureCost} replies, any other 1." else "Each answer uses 1 reply, with screenshots too."
         shots.visibility = if (Prefs.chatPicturesOn) View.VISIBLE else View.GONE
         val chats = Coach.store.chats()
         if (chats == null) {

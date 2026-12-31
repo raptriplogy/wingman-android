@@ -73,7 +73,7 @@ object Prefs {
     /** The server can look at screenshots in Ask Wingman (/wingman/me "chat_pictures"); an older one would ignore them and still charge. */
     var chatPicturesOn: Boolean get() = b("chatPicturesOn", false); set(v) = pb("chatPicturesOn", v)
     /** Replies an answer about screenshots uses (/wingman/me "chat_picture_cost"); one without uses 1. */
-    var chatPictureCost: Int get() = i("chatPictureCost", 2); set(v) = pi("chatPictureCost", v)
+    var chatPictureCost: Int get() = i("chatPictureCost", 1); set(v) = pi("chatPictureCost", v)
     /** The friend's code this phone was installed with (Google Play's install referrer), until it is sent after sign-in. */
     var refCode: String get() = s("refCode", ""); set(v) = ps("refCode", v.trim())
     /** The install referrer has been read (it is read once). */

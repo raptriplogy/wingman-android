@@ -93,8 +93,6 @@ class QuickActivity : AppCompatActivity() {
     }
 
     // ------------------------------------------------------------------------------------------------ recharge
-    private val packIds = listOf("small", "popular", "value", "big")
-
     private fun packs() {
         // Razorpay (the sideloaded app, or no Play) needs its own screen
         if (!Billing.fromPlay(this)) { startActivity(Intent(this, PlansActivity::class.java)); finish(); return }
@@ -107,7 +105,7 @@ class QuickActivity : AppCompatActivity() {
             }
             col.addView(Design.title(this@QuickActivity, "Get more replies", Design.T_TITLE), col.lp())
             col.addView(Design.body(this@QuickActivity, "Lasts a year. Pay with Google Play.", Design.T_SMALL), col.lp(4))
-            for (id in packIds) {
+            for (id in Billing.packs().map { it.id }.filterNot { Billing.notOnPlay(it) }) {
                 val price = Billing.label(this@QuickActivity, id) ?: continue
                 col.addView(LinearLayout(this@QuickActivity).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -123,7 +121,7 @@ class QuickActivity : AppCompatActivity() {
                     setOnClickListener { sheet.setOnDismissListener(null); sheet.dismiss(); buy(id) }
                 }, col.lp(10))
             }
-            sheet.setContentView(col)
+            sheet.setContentView(androidx.core.widget.NestedScrollView(this@QuickActivity).apply { addView(col) })
             sheet.setOnDismissListener { finish() }
             sheet.show()
         }

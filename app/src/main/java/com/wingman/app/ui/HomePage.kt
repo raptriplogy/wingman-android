@@ -510,6 +510,7 @@ class HomePage(private val a: HomeActivity) {
             !known && a.planChecking -> ""
             !known -> "Check your internet, then try again."
             guest && left > 0 -> "Free to try, no account needed."
+            guest && Prefs.planLimit == 0 && Prefs.welcomeReplies > 0 -> "Sign in to get ${Prefs.welcomeReplies} free replies."
             guest -> "You've used your free replies." + (if (Prefs.welcomeReplies > 0) " Sign in to get ${Prefs.welcomeReplies} more, free." else " Sign in to recharge and keep going.")
             Prefs.balance > 0 -> "${Prefs.balance} recharged" + (if (Prefs.freeLeft > 0) " + ${Prefs.freeLeft} free today" else "") +
                 (if (Prefs.balance <= Prefs.auto().optInt("threshold", 50) && !Prefs.auto().optBoolean("enabled")) ". Running low." else "")

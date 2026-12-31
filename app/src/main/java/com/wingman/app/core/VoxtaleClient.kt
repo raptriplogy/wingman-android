@@ -169,7 +169,7 @@ object Voxtale {
         Prefs.rewardsOn = o.optBoolean("referrals", false)
         Prefs.chatOn = o.optBoolean("chat", false)
         Prefs.chatPicturesOn = o.optBoolean("chat_pictures", false)
-        Prefs.chatPictureCost = o.optInt("chat_picture_cost", 2)
+        Prefs.chatPictureCost = o.optInt("chat_picture_cost", 1)
         noteUpdateGate(o)
         o.optString("email").takeIf { it.isNotBlank() && signedIn() && Prefs.voxtaleSession == session }?.let { Prefs.voxtaleEmail = it }   // a Google sign-in learns it here
     }
@@ -334,7 +334,7 @@ object Voxtale {
         override suspend fun complete(
             system: String, userText: String, imageJpegBase64: String?, maxTokens: Int, wantJson: Boolean, kind: String
         ): String {
-            // pick: a reply or an auto-reply is charged only when one is used (used()), not when it's written
+            // pick: this app tells the server which set was used (used()). The server charges a set as it's written, an auto-reply when it's sent
             val body = JSONObject().put("system", system).put("text", userText)
                 .put("max_tokens", maxTokens).put("want_json", wantJson).put("kind", kind).put("pick", kind == "reply" || kind == "away")
             if (imageJpegBase64 != null) body.put("image_jpeg_base64", imageJpegBase64)
@@ -357,7 +357,8 @@ object Voxtale {
                     post(path, body).use { resp ->
                         val o = JSONObject(resp.body?.string().orEmpty())
                         lastGenId = o.optString("id").ifBlank { null }
-                        if (lastGenId == null && Prefs.planLeft > 0) Prefs.planLeft = Prefs.planLeft - 1    // a guest's reply is used now
+                        if (o.has("balance")) { Prefs.balance = o.optInt("balance"); Prefs.planLeft = Prefs.balance + Prefs.freeLeft }
+                        else if (lastGenId == null && Prefs.planLeft > 0) Prefs.planLeft = Prefs.planLeft - 1    // a guest's reply is used now
                         return@withContext o.optString("text").ifBlank {
                             throw AiException("The AI sent back nothing. Try again.")
                         }

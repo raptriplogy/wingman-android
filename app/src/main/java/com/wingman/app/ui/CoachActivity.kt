@@ -452,7 +452,7 @@ class CoachActivity : AppCompatActivity() {
             adding -> "Adding"
             !Voxtale.signedIn() -> "Each answer uses 1 reply"
             // a message that failed goes along with the next one, its screenshots too
-            pics.isNotEmpty() || chat?.pending?.pics?.isNotEmpty() == true ->
+            Prefs.chatPictureCost > 1 && (pics.isNotEmpty() || chat?.pending?.pics?.isNotEmpty() == true) ->
                 "With screenshots this uses ${Prefs.chatPictureCost} replies · ${"%,d".format(Prefs.balance)} left"
             else -> "Each answer uses 1 reply · ${"%,d".format(Prefs.balance)} left"
         }

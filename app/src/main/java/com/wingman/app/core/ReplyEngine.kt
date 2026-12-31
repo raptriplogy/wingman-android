@@ -16,7 +16,7 @@ data class AwayDecision(
     val reason: String,
     /** The other person sincerely asked if they're talking to a bot, hand the chat back to the user. */
     val handoff: Boolean = false,
-    /** The server's id for this answer: charged only once it's sent (Voxtale.used). */
+    /** The server's id for this answer: tells it which one was used, and charges an auto-reply once it's sent (Voxtale.used). */
     val genId: String? = null
 )
 
@@ -102,7 +102,7 @@ object ReplyEngine {
 
     /**
      * The keyboard's Polish: what the user typed, three ways (fixed, smoother, shorter or formal), in their own language.
-     * Nothing is read from the screen, so it works in any app. Charged only when one is used, like replies.
+     * Nothing is read from the screen, so it works in any app. Charged like replies: once per set written.
      */
     suspend fun polish(text: String, appLabel: String?, kind: String, contact: String? = null, transcript: String? = null): ReplySet {
         val gender = runCatching { Gender.current() }.getOrNull()

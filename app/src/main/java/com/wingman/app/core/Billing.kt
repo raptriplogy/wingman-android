@@ -31,25 +31,32 @@ import kotlin.coroutines.resume
  * it with Google, acknowledges it and turns the plan on; [sync] sends owned purchases again when the app opens.
  */
 object Billing : PurchasesUpdatedListener {
-    /** The recharge packs, Play consumables the server consumes so they can be bought again. Their reply counts come
-     *  from the server ([replies]), so a pack can grow without a new Play product. */
-    val PRODUCTS = linkedMapOf("small" to "wingman_pack_small", "popular" to "wingman_pack_popular", "value" to "wingman_pack_value",
-        "big" to "wingman_pack_big")
-    private val DEFAULT_REPLIES = mapOf("small" to 75, "popular" to 250, "value" to 600, "big" to 1500)
+    /** A recharge pack: a Play consumable the server consumes so it can be bought again. [rupees] is Wingman's own price
+     *  (what Razorpay charges); also the purchase event's value when Play's isn't in rupees. */
+    data class Pack(val id: String, val name: String, val rupees: Int, val replies: Int) { val product get() = PRODUCT + id }
+    private const val PRODUCT = "wingman_pack_"
+    private val DEFAULTS = listOf(Pack("tiny", "Tiny", 9, 30), Pack("small", "Small", 19, 75), Pack("popular", "Popular", 49, 200), Pack("value", "Value", 99, 400),
+        Pack("medium", "Medium", 149, 600), Pack("big", "Big", 199, 800), Pack("mega", "Mega", 299, 1200), Pack("jumbo", "Jumbo", 499, 2000))
 
-    /** Replies in [pack]: what /wingman/me last said, else the defaults. */
-    fun replies(pack: String): Int {
-        val arr = runCatching { org.json.JSONArray(com.wingman.app.core.Prefs.packsJson) }.getOrNull()
-        if (arr != null) for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            if (o.optString("id") == pack && o.optInt("replies") > 0) return o.optInt("replies")
-        }
-        return DEFAULT_REPLIES[pack] ?: 0
+    /** The packs on sale, cheapest first: what /wingman/me last said, else the defaults. */
+    fun packs(): List<Pack> = packsFrom(Prefs.packsJson)
+
+    internal fun packsFrom(json: String): List<Pack> {
+        val arr = runCatching { org.json.JSONArray(json) }.getOrNull() ?: return DEFAULTS
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .map { Pack(it.optString("id"), it.optString("name"), it.optInt("amount") / 100, it.optInt("replies")) }
+            .filter { it.id.isNotBlank() && it.name.isNotBlank() && it.rupees > 0 && it.replies > 0 }
+            .sortedBy { it.rupees }.ifEmpty { DEFAULTS }
     }
-    private val INAPP = PRODUCTS.values.toList()
+
+    private fun pack(id: String) = packs().firstOrNull { it.id == id } ?: DEFAULTS.firstOrNull { it.id == id }
+
+    /** Replies in [pack] (0: no such pack). */
+    fun replies(pack: String): Int = pack(pack)?.replies ?: 0
+
+    /** Wingman's own price of [pack] in rupees (0: no such pack). */
+    fun rupeesOf(pack: String): Int = pack(pack)?.rupees ?: 0
     private val SUBS = emptySet<String>()
-    /** Wingman's own prices in rupees (what Razorpay charges); also the purchase event's value when Play's isn't in rupees. */
-    val RUPEES = mapOf("small" to 19, "popular" to 49, "value" to 99, "big" to 199)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var client: BillingClient? = null
@@ -89,7 +96,7 @@ object Billing : PurchasesUpdatedListener {
     fun cantSell() = if (noPacks) "Recharge isn't available in your country yet." else "Google Play isn't available right now. Try again in a minute."
 
     /** The price to show for [plan]: Play's, else Wingman's own in rupees for a buyer in India, else null (not known yet). */
-    fun label(ctx: Context, plan: String): String? = price(plan) ?: if (inIndia(ctx)) "₹${RUPEES[plan]}" else null
+    fun label(ctx: Context, plan: String): String? = price(plan) ?: if (inIndia(ctx)) "₹${rupeesOf(plan)}" else null
 
     private suspend fun ready(ctx: Context): BillingClient? {
         client?.takeIf { it.isReady }?.let { return it }
@@ -98,7 +105,7 @@ object Billing : PurchasesUpdatedListener {
             .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
             .enableUserChoiceBilling(UserChoiceBillingListener { choice ->
                 val productId = choice.products.firstOrNull()?.id
-                val plan = PRODUCTS.entries.firstOrNull { it.value == productId }?.key
+                val plan = productId?.takeIf { it.startsWith(PRODUCT) }?.removePrefix(PRODUCT)
                 if (plan != null) onAlternative?.invoke(plan, choice.externalTransactionToken)
             })
             .build().also { client = it }
@@ -123,7 +130,7 @@ object Billing : PurchasesUpdatedListener {
             if (r.responseCode == BillingClient.BillingResponseCode.OK && !country.isNullOrBlank())
                 Prefs.raw().edit().putString("playCountry", country).apply()
         }
-        for ((type, ids) in listOf(BillingClient.ProductType.SUBS to SUBS.toList(), BillingClient.ProductType.INAPP to INAPP)) {
+        for ((type, ids) in listOf(BillingClient.ProductType.SUBS to SUBS.toList(), BillingClient.ProductType.INAPP to packs().map { it.product })) {
             if (ids.isEmpty()) continue
             val params = QueryProductDetailsParams.newBuilder().setProductList(ids.map {
                 QueryProductDetailsParams.Product.newBuilder().setProductId(it).setProductType(type).build()
@@ -142,7 +149,7 @@ object Billing : PurchasesUpdatedListener {
      * last price seen is kept on the phone, for the bubble (which never loads Play) and for the moment before [load].
      */
     fun price(plan: String): String? {
-        val d = details[PRODUCTS[plan]]
+        val d = details[PRODUCT + plan]
         val live = d?.oneTimePurchaseOfferDetails?.formattedPrice
             ?: d?.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice
         if (live != null) {
@@ -153,11 +160,14 @@ object Billing : PurchasesUpdatedListener {
         return Prefs.raw().getString("playPrice_$plan", null)
     }
 
+    /** Play answered with its products and [plan] isn't one of them: it can't be sold here now. False while Play hasn't answered. */
+    fun notOnPlay(plan: String) = details.isNotEmpty() && details[PRODUCT + plan] == null
+
     /** Opens Play's purchase sheet for [plan]. False when Play can't sell it here (then the caller offers Razorpay). */
     suspend fun buy(activity: Activity, plan: String): Boolean {
         val c = ready(activity) ?: return false
-        if (details.isEmpty()) load(activity)
-        val d = details[PRODUCTS[plan]] ?: return false
+        if (details[PRODUCT + plan] == null) load(activity)     // the server may have added this pack since the last load
+        val d = details[PRODUCT + plan] ?: return false
         val product = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d)
         d.subscriptionOfferDetails?.firstOrNull()?.offerToken?.let { product.setOfferToken(it) }
         val flow = BillingFlowParams.newBuilder()
@@ -185,11 +195,11 @@ object Billing : PurchasesUpdatedListener {
         if (p.purchaseState != Purchase.PurchaseState.PURCHASED || !Voxtale.signedIn()) return
         val productId = p.products.firstOrNull() ?: return
         try {
-            Voxtale.playVerify(productId, p.purchaseToken)
+            val credited = Voxtale.playVerify(productId, p.purchaseToken).optInt("replies")
             Voxtale.refreshPlan()
-            val plan = PRODUCTS.entries.first { it.value == productId }.key
+            val plan = productId.removePrefix(PRODUCT)
             if (announce) {
-                onResult?.invoke(true, "${replies(plan)} replies added")
+                onResult?.invoke(true, "${if (credited > 0) credited else replies(plan)} replies added")
             }
         } catch (e: Exception) {
             // The server acknowledges; if it couldn't be reached, acknowledge here so Google doesn't refund it after 3 days,
@@ -204,7 +214,7 @@ object Billing : PurchasesUpdatedListener {
     fun sync(ctx: Context) = scope.launch {
         if (!fromPlay(ctx)) return@launch
         // Play's prices, kept on the phone for the bubble and the first moment of the plans screen (see price)
-        if (details.isNotEmpty() || load(ctx)) PRODUCTS.keys.forEach { price(it) }
+        if (details.isNotEmpty() || load(ctx)) packs().forEach { price(it.id) }
         if (!Voxtale.signedIn()) return@launch
         val c = ready(ctx) ?: return@launch
         for (type in listOf(BillingClient.ProductType.SUBS, BillingClient.ProductType.INAPP)) {
@@ -215,11 +225,11 @@ object Billing : PurchasesUpdatedListener {
 
     /** The price paid in rupees: Play's own when it is in INR, else Wingman's list price. */
     private fun rupees(plan: String): Double {
-        val d = details[PRODUCTS[plan]]
+        val d = details[PRODUCT + plan]
         val phase = d?.oneTimePurchaseOfferDetails?.let { it.priceAmountMicros to it.priceCurrencyCode }
             ?: d?.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.lastOrNull()?.let { it.priceAmountMicros to it.priceCurrencyCode }
-        return if (phase != null && phase.second == "INR") phase.first / 1_000_000.0 else (RUPEES[plan] ?: 0).toDouble()
+        return if (phase != null && phase.second == "INR") phase.first / 1_000_000.0 else rupeesOf(plan).toDouble()
     }
 
-    fun planName(plan: String) = if (plan in PRODUCTS) "${replies(plan)} replies" else "Wingman"
+    fun planName(plan: String) = if (replies(plan) > 0) "${replies(plan)} replies" else "Wingman"
 }

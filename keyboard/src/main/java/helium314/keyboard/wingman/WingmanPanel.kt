@@ -434,7 +434,7 @@ object WingmanPanel {
                 setMood(null)
                 if (b.getString("need") == "signin") {
                     val welcome = b.getInt("welcome", 0)
-                    message("You've used your free replies. Sign in" + (if (welcome > 0) " and get $welcome more, free." else " to recharge and keep going."),
+                    message(if (welcome > 0) "Sign in to get $welcome free replies." else "You've used your free replies. Sign in to recharge and keep going.",
                         "Sign in with Google") { WingmanUpdate.signIn(c); close() }
                 } else if (b.getString("need") == "limit") {
                     // out of replies: Recharge, and (when the server has it) inviting friends for free ones

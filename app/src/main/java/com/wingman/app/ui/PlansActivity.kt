@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /**
- * Recharge: four packs of replies, paid once, added to one balance (kept by the server). In the Play build a pack
+ * Recharge: packs of replies (Billing.packs), paid once, added to one balance (kept by the server). In the Play build a pack
  * is bought with Google Play (its price, set higher in Play Console, covers Google's cut); in the sideloaded APK with
  * Razorpay, which can also save UPI Autopay or a card so the balance tops itself up when it runs low ("Auto-recharge").
  * Google Play can't charge by itself, so the Play build has no auto-recharge.
@@ -35,12 +35,10 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
         val perks get() = listOf("$daily replies") + extras
     }
 
-    private val plans = listOf(
-        Plan("small", "Small", 19, "one-time", Billing.replies("small"), listOf("Lasts a year")),
-        Plan("popular", "Popular", 49, "one-time", Billing.replies("popular"), listOf("Auto-reply and \u201csounds like you\u201d", "Lasts a year")),
-        Plan("value", "Value", 99, "one-time", Billing.replies("value"), listOf("Auto-reply and \u201csounds like you\u201d", "Lasts a year")),
-        Plan("big", "Big", 199, "one-time", Billing.replies("big"), listOf("Auto-reply and \u201csounds like you\u201d", "Lasts a year")),
-    )
+    private val plans = Billing.packs().map { p ->
+        Plan(p.id, p.name, p.rupees, "one-time", p.replies,
+            (if (p.id == "small") emptyList() else listOf("Auto-reply and \u201csounds like you\u201d")) + "Lasts a year")
+    }
     private val dailyViews = mutableMapOf<String, TextView>()
     private val priceViews = mutableMapOf<String, TextView>()
     private lateinit var current: LinearLayout
@@ -64,8 +62,8 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
         val col = column()
         setScrollContent(col, back = true)
         col.h1("Recharge")
-        col.body("Pay once, use them whenever. A reply counts only when you send or copy one: asking again or closing the bubble is free. " +
-            (if (com.wingman.app.core.Prefs.chatOn) "In Ask Wingman, each answer uses 1" + (if (com.wingman.app.core.Prefs.chatPicturesOn) ", or ${com.wingman.app.core.Prefs.chatPictureCost} with screenshots. " else ". ") else "") + "Replies last a year from your last recharge.")
+        col.body("Pay once, use them whenever. Each time Wingman writes replies it uses 1, even if you don't send any. An auto-reply uses 1 when it's sent. " +
+            (if (com.wingman.app.core.Prefs.chatOn) "In Ask Wingman, each answer uses 1" + (if (com.wingman.app.core.Prefs.chatPicturesOn && com.wingman.app.core.Prefs.chatPictureCost > 1) ", or ${com.wingman.app.core.Prefs.chatPictureCost} with screenshots. " else ". ") else "") + "Replies last a year from your last recharge.")
         if (Prefs.rewardsOn && Voxtale.signedIn()) col.group(16).row("Invite friends, earn free replies",
             "10 free replies for each friend who uses Wingman") { startActivity(Intent(this, RewardsActivity::class.java)) }
 
@@ -121,7 +119,10 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
         Billing.onCancel = null
         if (fromPlay) lifecycleScope.launch {
             if (Billing.load(this@PlansActivity)) {
-                plans.forEach { p -> Billing.price(p.id)?.let { p.shown = it; priceViews[p.id]?.text = it } }
+                plans.forEach { p ->
+                    Billing.price(p.id)?.let { p.shown = it; priceViews[p.id]?.text = it }
+                    col.findViewWithTag<View>(p.id)?.visibility = if (Billing.notOnPlay(p.id)) View.GONE else View.VISIBLE
+                }
             }
         }
     }
@@ -167,9 +168,9 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
 
     /** One line under the switch: what auto-recharge does now. */
     private fun autoLine(a: JSONObject): String {
-        val pack = a.optString("pack", "popular"); val at = a.optInt("threshold", 50); val price = "₹${Billing.RUPEES[pack] ?: 49}"
+        val pack = a.optString("pack", "popular"); val at = a.optInt("threshold", 50); val price = "₹${Billing.rupeesOf(pack)}"
         return when {
-            autoWithPurchase -> "Turns on with this recharge: pay with UPI or a card, and your bank lets you approve auto-pay."
+            autoWithPurchase -> "Turns on with this recharge (packs up to ₹$AUTO_MAX_RUPEES): pay with UPI or a card, and your bank lets you approve auto-pay."
             a.optString("status") == "pending" -> "A recharge of ${Billing.replies(pack)} replies is on its way. Your bank debits about a day after its notice."
             a.optString("status") == "failed" -> "Off: the last two recharges didn't go through. Recharge to turn it on again."
             a.optString("status") == "paused" -> "Off: you paused or cancelled it from your UPI app or bank."
@@ -230,7 +231,7 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
      */
     private fun summary(p: Plan): PlanSummarySheet.Summary {
         val price = if (fromPlay) Billing.label(this, p.id).orEmpty() else p.price
-        val perks = p.perks + (if (autoWithPurchase) listOf("Auto-recharge: ${p.daily} more for $price when you're down to ${Prefs.auto().optInt("threshold", 50)}") else emptyList())
+        val perks = p.perks + (if (autoWithPurchase && p.rupees <= AUTO_MAX_RUPEES) listOf("Auto-recharge: ${p.daily} more for $price when you're down to ${Prefs.auto().optInt("threshold", 50)}") else emptyList())
         return PlanSummarySheet.Summary("${p.daily} replies", perks, price, null, price, false,
             if (fromPlay) "By paying you confirm you're 18 or older" else "Pay with UPI, card or netbanking. By paying you confirm you're 18 or older")
     }
@@ -240,6 +241,7 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
         if (!fromPlay) { razorpay(plan, null); return }
         lifecycleScope.launch {
             if (!Billing.buy(this@PlansActivity, plan)) {
+                if (Billing.notOnPlay(plan)) { status.text = "That pack isn't on Google Play yet. Pick another one."; return@launch }
                 if (!Billing.inIndia(this@PlansActivity)) { status.text = Billing.cantSell(); return@launch }
                 status.text = "Google Play isn't available right now, so here's Razorpay (UPI, cards)."
                 razorpay(plan, null)
@@ -291,7 +293,7 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
                 if (r.optBoolean("pending")) {
                     status.text = "Paid. Your replies arrive in a minute or two."
                 } else {
-                    toast("${pendingPlan?.let { Billing.replies(it) } ?: ""} replies added")
+                    toast("${r.optInt("replies").takeIf { it > 0 } ?: pendingPlan?.let { Billing.replies(it) } ?: ""} replies added")
                     finish()
                 }
             } catch (e: Exception) {
@@ -309,6 +311,8 @@ class PlansActivity : AppCompatActivity(), PaymentResultWithDataListener {
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
 
     companion object {
+        /** The biggest pack auto-recharge can buy (the server's WINGMAN_AUTO_MAX). A bigger one is only ever paid once. */
+        private const val AUTO_MAX_RUPEES = 199
         /** Where the plans were opened from (home, settings, update…), for the paywall_view event. */
         const val EXTRA_SOURCE = "source"
     }
